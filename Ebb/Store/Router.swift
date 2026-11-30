@@ -27,7 +27,7 @@ enum DashboardRoute: String, Codable, Hashable {
     /// The tab each screen lives in.
     var tab: AppTab {
         switch self {
-        case .todos: .today
+        case .todos: .todos
         case .habits: .habits
         case .widgets, .apps, .colors, .wallpaper, .help: .home
         case .settings: .settings
@@ -35,18 +35,18 @@ enum DashboardRoute: String, Codable, Hashable {
     }
 
     /// Screens that are a tab's first page, so opening them only switches tabs.
-    var isTabRoot: Bool { self == .habits || self == .settings }
+    var isTabRoot: Bool { self == .habits || self == .todos || self == .settings }
 }
 
 /// The bottom tab bar.
 enum AppTab: String, Hashable {
-    case today, habits, focus, home, settings
+    case habits, todos, focus, home, settings
 }
 
 @Observable
 final class Router {
     var sheet: HomeSheet?
-    var tab: AppTab = .today
+    var tab: AppTab = .habits
     var breather: BreatherRequest?
     /// A dashboard page a deep link asked for; the dashboard opens it and clears this.
     var pendingRoute: DashboardRoute?

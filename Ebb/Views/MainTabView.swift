@@ -2,7 +2,7 @@
 //  MainTabView.swift
 //  Ebb
 //
-//  The bottom tab bar: Today, Habits, Focus, Home Screen, and Settings. Things that can
+//  The bottom tab bar: Habits, To-Do, Focus, Home Screen, and Settings. Things that can
 //  appear over any tab (a mindful pause, the breather, an imported setup) live here.
 //
 
@@ -11,18 +11,20 @@ import SwiftUI
 struct MainTabView: View {
     @Environment(LauncherStore.self) private var store
     @Environment(Router.self) private var router
-    @SceneStorage("selectedTab") private var savedTab = AppTab.today.rawValue
+    @Environment(\.scenePhase) private var scenePhase
+    @SceneStorage("selectedTab") private var savedTab = AppTab.habits.rawValue
+    @AppStorage(PrefKey.weeklyRecap) private var weeklyRecap = false
 
     var body: some View {
         @Bindable var router = router
         @Bindable var store = store
 
         TabView(selection: $router.tab) {
-            Tab("Today", systemImage: "sun.max", value: AppTab.today) {
-                DashboardView()
-            }
             Tab("Habits", systemImage: "checklist", value: AppTab.habits) {
                 NavigationStack { HabitsView() }
+            }
+            Tab("To-Do", systemImage: "checkmark.circle", value: AppTab.todos) {
+                NavigationStack { TodoListView() }
             }
             Tab("Focus", systemImage: "moon", value: AppTab.focus) {
                 FocusView(isTab: true)
@@ -36,6 +38,19 @@ struct MainTabView: View {
         }
         .onAppear {
             if let tab = AppTab(rawValue: savedTab), router.pendingRoute == nil { router.tab = tab }
+            #if DEBUG
+            // Screenshot launch option: `-EbbScreen habits|todos|focus|widgets|apps|colors|help|settings|insights`.
+            if let screen = UserDefaults.standard.string(forKey: "EbbScreen") {
+                if let route = DashboardRoute(rawValue: screen) { router.open(route) }
+                else if let tab = AppTab(rawValue: screen) { router.tab = tab }
+                else if screen == "add" { router.open(.apps) }
+                else if screen == "plus" { router.open(.settings) }
+                else if let sheet = HomeSheet(rawValue: screen) { router.sheet = sheet }
+            }
+            #endif
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, weeklyRecap { WeeklyRecap.schedule(events: store.events) }
         }
         .onChange(of: router.tab) { _, tab in savedTab = tab.rawValue }
         // Older links and buttons ask for Focus or Settings as a sheet; they're tabs now.

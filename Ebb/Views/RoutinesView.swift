@@ -27,13 +27,14 @@ private struct RoutinesLocked<Preview: View>: View {
                 .allowsHitTesting(false)
                 .padding(16)
                 .background(RoundedRectangle(cornerRadius: 22).fill(Color(.secondarySystemBackground)))
-                .overlay(alignment: .topTrailing) {
+                // Sits on the card's top edge so it never covers a row.
+                .overlay(alignment: .top) {
                     Text("Preview")
                         .font(.caption2.weight(.semibold))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
-                        .background(Capsule().fill(.quaternary))
-                        .padding(10)
+                        .background(Capsule().fill(Color(.tertiarySystemBackground)))
+                        .offset(y: -10)
                 }
                 .padding(.horizontal, 24)
                 .accessibilityHidden(true)
