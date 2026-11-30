@@ -29,6 +29,10 @@ nonisolated enum EbbPlus {
     static let plusAppWidgets = freeAppWidgets + 6
 
     static var maxAppWidgets: Int { isActive ? plusAppWidgets : freeAppWidgets }
+
+    /// Habits are free up to this many active ones; Plus removes the limit.
+    static let freeHabits = 3
+    static func canAddHabit(activeCount: Int) -> Bool { isActive || activeCount < freeHabits }
 }
 
 /// One Apps widget's worth of apps: up to six, in order.

@@ -85,6 +85,10 @@ struct HabitsView: View {
     @State private var newName = ""
     @State private var editing: Habit?
     @State private var showArchived = false
+    @State private var showingPlus = false
+
+    /// Free accounts get three active habits; Plus has no limit.
+    private var canAdd: Bool { store.isPlus || active.count < EbbPlus.freeHabits }
 
     private var active: [Habit] { all.filter { !$0.isArchived } }
     private var archived: [Habit] { all.filter(\.isArchived) }
@@ -96,26 +100,17 @@ struct HabitsView: View {
     }
 
     var body: some View {
-        Group {
-            if store.isPlus {
-                list
-            } else {
-                RoutinesLocked(title: "Habits",
-                               detail: "Track habits on your schedule, with streaks, reminders, and ones Ebb ticks off for you.") {
-                    VStack(spacing: 14) {
-                        SampleRow(title: "Walk 30 min", detail: "12 days", done: true)
-                        SampleRow(title: "Drink water", detail: "5 / 8", done: false)
-                        SampleRow(title: "Finish a focus session", detail: "Automatic", done: true)
-                    }
-                }
-            }
-        }
+        list
         .navigationTitle("Habits")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear(perform: reload)
         .onChange(of: scenePhase) { _, phase in
             // Habits may have been checked off on the widget.
             if phase == .active { reload() }
+        }
+        .sheet(isPresented: $showingPlus) {
+            NavigationStack { EbbPlusView() }
+                .ebbColorScheme()
         }
         .sheet(item: $editing) { habit in
             HabitEditor(habit: habit) { saved in
@@ -128,15 +123,27 @@ struct HabitsView: View {
     private var list: some View {
         List {
             Section {
-                HStack {
-                    TextField("New habit, like Read 10 pages", text: $newName)
-                        .submitLabel(.done)
-                        .onSubmit(add)
-                    Button("Add", action: add)
-                        .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+                if canAdd {
+                    HStack {
+                        TextField("New habit, like Read 10 pages", text: $newName)
+                            .submitLabel(.done)
+                            .onSubmit(add)
+                        Button("Add", action: add)
+                            .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                } else {
+                    Button { showingPlus = true } label: {
+                        HStack {
+                            Label("Add more habits", systemImage: "plus")
+                            Spacer()
+                            PlusBadge()
+                        }
+                    }
                 }
             } footer: {
-                Text("Tap a habit's name for its history and options.")
+                Text(store.isPlus
+                     ? "Tap a habit's name for its history and options."
+                     : "\(min(active.count, EbbPlus.freeHabits)) of \(EbbPlus.freeHabits) free habits. Tap a habit's name for its history and options.")
             }
 
             if active.isEmpty {
@@ -211,7 +218,7 @@ struct HabitsView: View {
                 }
             }
 
-            if !unusedAuto.isEmpty {
+            if !unusedAuto.isEmpty, canAdd {
                 Section {
                     ForEach(unusedAuto) { kind in
                         Button {
@@ -275,11 +282,13 @@ struct HabitsView: View {
     private func add() {
         let name = newName.trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty else { return }
+        guard canAdd else { showingPlus = true; return }
         editing = Habit(name: name, createdAt: .now, allowsSkip: true)
         newName = ""
     }
 
     private func addStarter(_ starter: HabitStarters.Starter) {
+        guard canAdd else { showingPlus = true; return }
         editing = Habit(name: starter.name, createdAt: .now, allowsSkip: true, cue: starter.cue, tinyVersion: starter.tiny)
     }
 
@@ -288,6 +297,7 @@ struct HabitsView: View {
     }
 
     private func addAuto(_ kind: HabitAuto) {
+        guard canAdd else { showingPlus = true; return }
         var habit = Habit(name: kind.defaultName, createdAt: .now, allowsSkip: true, auto: kind)
         habit.syncAuto()
         all.append(habit)
@@ -312,6 +322,8 @@ struct HabitsView: View {
 
     private func setArchived(_ habit: Habit, _ archived: Bool) {
         guard let index = all.firstIndex(where: { $0.id == habit.id }) else { return }
+        // Restoring counts as adding one back.
+        if !archived, !canAdd { showingPlus = true; return }
         all[index].isArchived = archived
         save()
     }

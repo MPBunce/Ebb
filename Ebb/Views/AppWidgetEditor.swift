@@ -165,7 +165,7 @@ struct EbbPlusView: View {
                       systemImage: "square.grid.2x2")
                 Label("Time & Life widget: time saved and life left, made for the Today View",
                       systemImage: "hourglass")
-                Label("Habits widget: check off daily habits and keep your streaks", systemImage: "checklist")
+                Label("Unlimited habits (\(EbbPlus.freeHabits) are free)", systemImage: "checklist")
                 Label("To-Do widget: a list that clears finished items every night", systemImage: "checkmark.circle")
                 ForEach(ClockStyle.allCases.filter(\.isPlus)) { style in
                     Label("\(style.name) clock: \(style.summary)", systemImage: "clock")
@@ -177,6 +177,7 @@ struct EbbPlusView: View {
                 Label("\(EbbPlus.freeAppWidgets) app widgets with 6 apps each", systemImage: "checkmark")
                 Label("Digital and Analog clocks", systemImage: "checkmark")
                 Label("Colors, wallpapers, mindful pause, focus and blocking", systemImage: "checkmark")
+                Label("\(EbbPlus.freeHabits) habits with their widgets", systemImage: "checkmark")
             }
 
             #if DEBUG

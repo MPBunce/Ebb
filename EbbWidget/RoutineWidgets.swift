@@ -22,7 +22,8 @@ struct ToggleHabitIntent: AppIntent {
     init(id: UUID) { habitID = id.uuidString }
 
     func perform() async throws -> some IntentResult {
-        if EbbPlus.isActive, let id = UUID(uuidString: habitID) {
+        // Habits are free (up to three), so their widgets work without Plus.
+        if let id = UUID(uuidString: habitID) {
             HabitStore.toggle(id: id)
             WidgetCenter.shared.reloadTimelines(ofKind: "EbbHabitsRing")
         }
@@ -111,11 +112,7 @@ struct HabitWidgetView: View {
 
     var body: some View {
         Group {
-            if !EbbPlus.isActive {
-                PlusLocked(name: "Habits")
-            } else {
-                content(HabitStore.load())
-            }
+            content(HabitStore.load())
         }
         .padding(16)
         .ebbWidgetStyle(spot: entry.spot, identity: "habits")
@@ -424,9 +421,7 @@ struct HabitRingView: View {
         let done = due.filter { $0.isDone(on: entry.date) }.count
         let fraction = due.isEmpty ? 0 : Double(done) / Double(due.count)
         Group {
-            if !EbbPlus.isActive {
-                Image(systemName: "lock")
-            } else if family == .accessoryRectangular {
+            if family == .accessoryRectangular {
                 HStack(spacing: 10) {
                     Gauge(value: fraction) { EmptyView() }
                         .gaugeStyle(.accessoryCircularCapacity)
