@@ -31,7 +31,6 @@ struct DashboardView: View {
     @State private var path: [DashboardRoute] = []
     /// Where the user was, so Ebb reopens to the same screen even after iOS closes it.
     @SceneStorage("dashboardPath") private var savedPath = ""
-    @SceneStorage("dashboardSheet") private var savedSheet = ""
 
     private var checklist: SetupChecklist {
         SetupChecklist(store: store, focus: focus, backgroundHex: backgroundHex,
@@ -40,9 +39,6 @@ struct DashboardView: View {
     private var isSetUp: Bool { checklist.isSetUp }
 
     var body: some View {
-        @Bindable var router = router
-        @Bindable var store = store
-
         NavigationStack(path: $path) {
             List {
                 Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
@@ -61,13 +57,8 @@ struct DashboardView: View {
                 homeScreenSection
             }
             .navigationDestination(for: DashboardRoute.self) { destination(for: $0) }
-            .navigationTitle("Ebb")
+            .navigationTitle("Today")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Settings", systemImage: "gearshape") { path.append(.settings) }
-                }
-            }
         }
         .task { await refreshWidgets() }
         .onAppear {
@@ -76,7 +67,10 @@ struct DashboardView: View {
         }
         .onChange(of: router.pendingRoute) { openPendingRoute() }
         .onChange(of: path) { _, newPath in savedPath = newPath.map(\.rawValue).joined(separator: ",") }
-        .onChange(of: router.sheet) { _, sheet in savedSheet = sheet?.rawValue ?? "" }
+        .onChange(of: router.tab) { _, tab in
+            // Back from the Habits tab: show what was ticked off there.
+            if tab == .today { reloadRoutines() }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 Task { await refreshWidgets() }
@@ -96,87 +90,46 @@ struct DashboardView: View {
         } message: {
             Text("Ebb needs Screen Time access to block apps. Turn it on in Settings › Screen Time, or tap Turn on blocking again. Apple only gives Ebb anonymous tokens, never your activity.")
         }
-        .sheet(item: $router.importedSetup) { setup in
-            SetupImportView(setup: setup)
-                .ebbColorScheme()
-        }
         .sheet(item: $editingFocus) { period in
             NavigationStack {
                 FocusEditor(period: period, isNew: !focus.workPeriods.contains { $0.id == period.id })
             }
             .ebbColorScheme()
         }
-        .sheet(item: $router.sheet) { sheet in
-            Group {
-                switch sheet {
-                // Settings is a page now; an old saved state opens it there.
-                case .settings: Color.clear.onAppear { router.sheet = nil; path = [.settings] }
-                case .focus: FocusView()
-                case .insights: InsightsView()
-                }
-            }
-            .ebbColorScheme()
-        }
-        .fullScreenCover(item: $router.breather) { request in
-            UnlockBreatherView(token: request.token)
-                .ebbColorScheme()
-        }
-        .fullScreenCover(item: $store.pendingPause) { target in
-            MindfulPauseView(target: target)
-                .ebbColorScheme()
-        }
-        .alert(
-            "Couldn't open \(store.failedLaunch?.name ?? "app")",
-            isPresented: Binding(
-                get: { store.failedLaunch != nil },
-                set: { if !$0 { store.failedLaunch = nil } }
-            )
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("It may not be installed, or its link may have changed. Edit it in Apps and try a Shortcut instead. Shortcuts can open any app.")
-        }
     }
 
     // MARK: Sections
 
-    @ViewBuilder
     private func destination(for route: DashboardRoute) -> some View {
-        switch route {
-        case .widgets: WidgetsView()
-        case .apps: ManageAppsView()
-        case .colors: AppearanceView()
-        case .wallpaper: WallpaperStepView()
-        case .help: HelpView()
-        case .habits: HabitsView()
-        case .todos: TodoListView()
-        case .settings: SettingsView()
-        }
+        RouteDestination(route: route)
     }
 
     /// Opens a page a deep link asked for, like the To-Do widget's +.
     private func openPendingRoute() {
-        guard let route = router.pendingRoute else { return }
-        router.pendingRoute = nil
-        path = [route]
+        if let route = router.takePendingRoute(for: .today) { path = [route] }
+    }
+
+    /// Goes to a screen: pushed here if it's part of Today, otherwise in its own tab.
+    private func go(_ route: DashboardRoute) {
+        if route.tab == .today { path = [route] } else { router.open(route) }
     }
 
     private func restoreState() {
         if path.isEmpty, !savedPath.isEmpty {
             path = savedPath.split(separator: ",").compactMap { DashboardRoute(rawValue: String($0)) }
-        }
-        if router.sheet == nil, let sheet = HomeSheet(rawValue: savedSheet) {
-            router.sheet = sheet
+                .filter { $0.tab == .today }
         }
         #if DEBUG
         // Screenshot launch option: `-EbbScreen widgets|apps|add|colors|help|settings|plus`.
         if let screen = UserDefaults.standard.string(forKey: "EbbScreen") {
             if let route = DashboardRoute(rawValue: screen) {
-                path = [route]
+                go(route)
             } else if screen == "add" {
-                path = [.apps]
+                router.open(.apps)
             } else if screen == "plus" {
-                path = [.settings]
+                router.open(.settings)
+            } else if screen == "focus" {
+                router.tab = .focus
             } else if let sheet = HomeSheet(rawValue: screen) {
                 router.sheet = sheet
             }
@@ -198,15 +151,16 @@ struct DashboardView: View {
     private var habitsSection: some View {
         Section {
             if !store.isPlus {
-                NavigationLink(value: DashboardRoute.habits) {
+                Button { go(.habits) } label: {
                     HStack {
                         SettingsRow(icon: "checklist", tint: .green, title: "Habits",
                                     subtitle: "Small habits, tracked on your Home Screen")
                         PlusBadge()
                     }
                 }
+                .buttonStyle(.plain)
             } else if dueHabits.isEmpty {
-                NavigationLink(value: DashboardRoute.habits) {
+                Button { go(.habits) } label: {
                     Text(habits.isEmpty ? "Add a small habit to start" : "A day off from your habits")
                         .foregroundStyle(.secondary)
                 }
@@ -291,7 +245,7 @@ struct DashboardView: View {
 
     /// A section title that opens its page, with an optional count like "2 of 4".
     private func sectionHeader(_ title: String, route: DashboardRoute, detail: String?, chevron: Bool = true) -> some View {
-        Button { path = [route] } label: {
+        Button { go(route) } label: {
             HStack(spacing: 4) {
                 Text(title)
                 Spacer()
@@ -304,25 +258,18 @@ struct DashboardView: View {
         .textCase(nil)
     }
 
-    /// Widgets and apps, plus setup while it isn't finished.
+    /// A nudge to finish Home Screen setup; everything else lives in the Home Screen tab.
+    @ViewBuilder
     private var homeScreenSection: some View {
-        Section {
-            if !isSetUp {
-                NavigationLink(value: DashboardRoute.help) {
+        if !isSetUp {
+            Section {
+                Button { go(.help) } label: {
                     SettingsRow(icon: "checklist", tint: .green, title: "Set up your Home Screen",
-                                subtitle: "\(checklist.requiredDone) of \(checklist.requiredTotal) done")
+                                subtitle: "\(checklist.requiredDone) of \(checklist.requiredTotal) done",
+                                showsChevron: true)
                 }
+                .buttonStyle(.plain)
             }
-            NavigationLink(value: DashboardRoute.widgets) {
-                SettingsRow(icon: "square.grid.2x2.fill", tint: .indigo, title: "Widgets",
-                            subtitle: "Apps, style, colors, and extras")
-            }
-            NavigationLink(value: DashboardRoute.apps) {
-                SettingsRow(icon: "square.stack", tint: .blue, title: "Apps",
-                            subtitle: "Add apps, fix links, choose mindful pauses")
-            }
-        } header: {
-            Text("Home Screen")
         }
     }
 
@@ -332,7 +279,7 @@ struct DashboardView: View {
         let counting = !store.events.isEmpty || store.targets.contains(where: \.isMindful) || focus.isAuthorized
         return Section {
             if !counting {
-                NavigationLink(value: DashboardRoute.apps) {
+                Button { go(.apps) } label: {
                     Label("Give an app a mindful pause to start counting time saved.", systemImage: "hourglass")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
@@ -364,7 +311,7 @@ struct DashboardView: View {
                 Button {
                     Task {
                         await focus.requestAuthorization()
-                        if focus.isAuthorized { router.sheet = .focus } else { showingBlockingHelp = true }
+                        if focus.isAuthorized { router.tab = .focus } else { showingBlockingHelp = true }
                     }
                 } label: {
                     SettingsRow(icon: "lock.shield", tint: .indigo, title: "Turn on blocking",
@@ -392,7 +339,7 @@ struct DashboardView: View {
                     focusRow(icon: "hourglass", tint: .orange, title: "Daily limit",
                              detail: "\(focus.limitMinutes) min a day on blocked apps",
                              isActive: focus.activeReasons.contains(.dailyLimit)) {
-                        router.sheet = .focus
+                        router.tab = .focus
                     }
                 }
             }
@@ -436,7 +383,7 @@ struct DashboardView: View {
                         .tint(.red)
                 }
             } else if running == nil {
-                Button("Start") { router.sheet = .focus }
+                Button("Start") { router.tab = .focus }
                     .buttonStyle(.borderedProminent)
                     .tint(.indigo)
             }

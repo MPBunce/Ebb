@@ -23,11 +23,30 @@ struct BreatherRequest: Identifiable {
 /// Screens pushed on the dashboard, restorable across launches.
 enum DashboardRoute: String, Codable, Hashable {
     case widgets, apps, colors, wallpaper, help, habits, todos, settings
+
+    /// The tab each screen lives in.
+    var tab: AppTab {
+        switch self {
+        case .todos: .today
+        case .habits: .habits
+        case .widgets, .apps, .colors, .wallpaper, .help: .home
+        case .settings: .settings
+        }
+    }
+
+    /// Screens that are a tab's first page, so opening them only switches tabs.
+    var isTabRoot: Bool { self == .habits || self == .settings }
+}
+
+/// The bottom tab bar.
+enum AppTab: String, Hashable {
+    case today, habits, focus, home, settings
 }
 
 @Observable
 final class Router {
     var sheet: HomeSheet?
+    var tab: AppTab = .today
     var breather: BreatherRequest?
     /// A dashboard page a deep link asked for; the dashboard opens it and clears this.
     var pendingRoute: DashboardRoute?
@@ -37,6 +56,19 @@ final class Router {
     var importedSetup: EbbSetup?
     /// The answer from Shortcuts after "Test it": true if the shortcut ran, false if not.
     var shortcutTest: Bool?
+
+    /// Opens a screen: switches to its tab, and has that tab push it unless it's the tab itself.
+    func open(_ route: DashboardRoute) {
+        tab = route.tab
+        pendingRoute = route.isTabRoot ? nil : route
+    }
+
+    /// Takes the pending screen if it belongs to `tab`, for that tab's navigation to push.
+    func takePendingRoute(for tab: AppTab) -> DashboardRoute? {
+        guard let route = pendingRoute, route.tab == tab, !route.isTabRoot else { return nil }
+        pendingRoute = nil
+        return route
+    }
 
     /// Shows the breather if the block screen asked for one (via its notification).
     func checkForPendingBreather() {
@@ -59,7 +91,8 @@ final class Router {
             // Opening Ebb from a widget picks up where you left off.
             break
         case .focus:
-            sheet = .focus
+            sheet = nil
+            tab = .focus
         case .launch(let id):
             // Widget taps come through Ebb so the app always opens (and mindful pauses
             // and Insights see every launch). Wait a moment for Ebb to finish
@@ -78,7 +111,7 @@ final class Router {
         case .addTodo:
             sheet = nil
             focusNewTodo = true
-            pendingRoute = .todos
+            open(.todos)
         case .weather:
             // The Weather widget opens Apple Weather, through Ebb like app launches.
             Task { @MainActor in

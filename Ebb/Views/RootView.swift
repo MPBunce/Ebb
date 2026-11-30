@@ -14,7 +14,7 @@ struct RootView: View {
     var body: some View {
         Group {
             if hasOnboarded {
-                DashboardView()
+                MainTabView()
             } else {
                 OnboardingView()
             }

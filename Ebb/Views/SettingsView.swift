@@ -39,32 +39,6 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("Set up") {
-                    NavigationLink { HelpView() } label: {
-                        SettingsRow(icon: "questionmark", tint: .green, title: "Help & Setup",
-                                    subtitle: "Setup checklist, guides, and common questions")
-                    }
-                }
-
-                Section("Your apps") {
-                    NavigationLink { ManageAppsView() } label: {
-                        SettingsRow(icon: "square.stack", tint: .blue, title: "Apps",
-                                    subtitle: "\(store.targets.count) added · edit links, hide, or remove")
-                    }
-                    SetupShareRows()
-                }
-
-                Section("Home Screen") {
-                    NavigationLink { WidgetsView() } label: {
-                        SettingsRow(icon: "square.grid.2x2.fill", tint: .indigo, title: "Widgets",
-                                    subtitle: "Apps, Habits, To-Do, Life, Time Saved, and style")
-                    }
-                    NavigationLink { AppearanceView() } label: {
-                        SettingsRow(icon: "paintpalette", tint: .orange, title: "Colors & wallpaper",
-                                    subtitle: "One color for Ebb, widgets, and wallpaper")
-                    }
-                }
-
                 Section {
                     WeeklyRecapToggle()
                 }
@@ -73,10 +47,6 @@ struct SettingsView: View {
                     NavigationLink { PauseSettingsView() } label: {
                         SettingsRow(icon: "hourglass", tint: .mint, title: "Mindful pause",
                                     subtitle: "A breath before distracting apps")
-                    }
-                    Button { switchTo(.focus) } label: {
-                        SettingsRow(icon: "moon.fill", tint: .indigo, title: "Focus & blocking",
-                                    subtitle: "Sessions, wind-down, daily limits", showsChevron: true)
                     }
                     Button { switchTo(.insights) } label: {
                         SettingsRow(icon: "chart.bar.fill", tint: .green, title: "Insights",

@@ -9,6 +9,8 @@ import FamilyControls
 import SwiftUI
 
 struct FocusView: View {
+    /// In the tab bar there's nothing to close.
+    var isTab = false
     @Environment(FocusManager.self) private var focus
     @Environment(\.dismiss) private var dismiss
     @State private var isPicking = false
@@ -83,8 +85,10 @@ struct FocusView: View {
             .navigationTitle("Focus")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(role: .close) { dismiss() }
+                if !isTab {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(role: .close) { dismiss() }
+                    }
                 }
             }
             .familyActivityPicker(isPresented: $isPicking, selection: $focus.selection)
