@@ -40,7 +40,8 @@ struct FocusView: View {
                             Button {
                                 Task { await focus.requestAuthorization() }
                             } label: {
-                                Text("Allow Screen Time access")
+                                // App Review: the button before the system prompt must say Continue, not Allow.
+                                Text("Continue")
                                     .font(.body.weight(.semibold))
                                     .foregroundStyle(.white)
                                     .frame(maxWidth: .infinity)

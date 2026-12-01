@@ -407,13 +407,14 @@ private struct FocusPage: View {
             message: "Ebb can use Screen Time to block apps during focus sessions, overnight, or after a daily limit. Apple keeps your choices private: Ebb never sees which apps you pick."
         ) {
             if focus.isAuthorized {
-                Label("Screen Time is allowed. Set up blocking in Focus on Ebb's main screen.", systemImage: "checkmark.circle")
+                Label("Screen Time is on. Set up blocking in the Focus tab.", systemImage: "checkmark.circle")
                     .foregroundStyle(.secondary)
             } else {
                 Button {
                     Task { await focus.requestAuthorization() }
                 } label: {
-                    Text("Allow Screen Time")
+                    // App Review: the button before the system prompt must say Continue, not Allow.
+                    Text("Continue")
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
                 }
@@ -422,7 +423,7 @@ private struct FocusPage: View {
                     Text(error).font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            Note(text: "This step is optional. You can skip it and turn it on later in Settings › Focus & blocking.")
+            Note(text: "This step is optional. You can skip it and turn it on later in the Focus tab.")
         }
     }
 }
