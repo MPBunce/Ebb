@@ -50,12 +50,14 @@ nonisolated struct WidgetApp: Codable, Hashable, Identifiable {
     /// Where the app opens: its URL scheme, Shortcut, or website.
     var url: URL?
     var isMindful: Bool
+    /// Set when the user chose "Open through Ebb" for this app.
+    var throughEbb: Bool? = nil
 
     /// The link a widget tap can open straight away, skipping Ebb. Nil when the tap has to
-    /// go through Ebb: mindful apps (for the pause), and apps opened by a Shortcut, which
-    /// iOS doesn't reliably start from a widget.
+    /// go through Ebb: mindful apps (for the pause), apps opened by a Shortcut, which
+    /// iOS doesn't reliably start from a widget, and apps the user sent through Ebb.
     var directURL: URL? {
-        guard !isMindful, let url, url.scheme?.lowercased() != "shortcuts" else { return nil }
+        guard !isMindful, throughEbb != true, let url, url.scheme?.lowercased() != "shortcuts" else { return nil }
         return url
     }
 

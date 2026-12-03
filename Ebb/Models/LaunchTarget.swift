@@ -26,6 +26,9 @@ struct LaunchTarget: Codable, Hashable, Identifiable {
     var isHidden = false
     /// The App Store bundle ID, for the app's icon. Catalog apps are looked up by name.
     var bundleID: String?
+    /// Widget taps go through Ebb instead of opening the app directly, for apps iOS won't
+    /// open straight from a widget. Optional so older saved lists still load.
+    var opensThroughEbb: Bool?
 
     var iconBundleID: String? { bundleID ?? AppCatalog.bundleID(forName: name) }
 

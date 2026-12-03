@@ -335,7 +335,7 @@ final class LauncherStore {
 
     private func syncWidgets() {
         WidgetApp.save(targets.map {
-            WidgetApp(id: $0.id, name: $0.name, url: $0.url, isMindful: $0.isMindful)
+            WidgetApp(id: $0.id, name: $0.name, url: $0.url, isMindful: $0.isMindful, throughEbb: $0.opensThroughEbb)
         })
         AppWidgetList.saveAll(lists)
         WidgetCenter.shared.reloadAllTimelines()
