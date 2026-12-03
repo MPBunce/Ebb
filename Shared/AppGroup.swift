@@ -50,16 +50,26 @@ nonisolated struct WidgetApp: Codable, Hashable, Identifiable {
     /// Where the app opens: its URL scheme, Shortcut, or website.
     var url: URL?
     var isMindful: Bool
-    /// Set when the user chose "Open through Ebb" for this app.
-    var throughEbb: Bool? = nil
 
-    /// The link a widget tap can open straight away, skipping Ebb. Nil when the tap has to
-    /// go through Ebb: mindful apps (for the pause), apps opened by a Shortcut, which
-    /// iOS doesn't reliably start from a widget, and apps the user sent through Ebb.
+    /// The link a widget tap can open straight away, skipping Ebb. iOS only opens Apple's
+    /// own apps and websites straight from a widget; links to other apps (googlechrome://)
+    /// do nothing there, so those go through Ebb, as do mindful apps (for the pause) and
+    /// Shortcuts.
     var directURL: URL? {
-        guard !isMindful, throughEbb != true, let url, url.scheme?.lowercased() != "shortcuts" else { return nil }
+        guard !isMindful, let url, let scheme = url.scheme?.lowercased(),
+              Self.directSchemes.contains(scheme) else { return nil }
         return url
     }
+
+    /// Apple apps' links and web links, which a widget can open itself.
+    static let directSchemes: Set<String> = [
+        "http", "https",
+        "mobilephone", "tel", "facetime", "facetime-audio", "sms", "message", "mailto",
+        "calshow", "maps", "music", "mobilenotes", "photos-redirect", "x-web-search", "shoebox",
+        "fitnessapp", "x-apple-reminderkit", "x-apple-health", "podcasts", "videos", "ibooks",
+        "itms-apps", "applenews", "weather", "findmy", "freeform", "stocks", "voicememos",
+        "clock-alarm", "clock-timer", "clock-stopwatch", "clock-worldclock", "app-settings", "prefs",
+    ]
 
     static func loadAll() -> [WidgetApp] {
         guard let data = AppGroup.defaults.data(forKey: AppGroup.Key.widgetApps) else { return [] }

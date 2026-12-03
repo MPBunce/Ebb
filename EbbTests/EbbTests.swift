@@ -454,3 +454,17 @@ struct WidgetCalibrationTests {
         #expect(abs(computed.blue - builtIn.blue) * 255 < 1.5)
     }
 }
+
+struct WidgetDirectOpenTests {
+    @Test func onlyAppleAppsAndWebsitesOpenStraightFromTheWidget() {
+        func app(_ url: String, mindful: Bool = false) -> WidgetApp {
+            WidgetApp(id: UUID(), name: "X", url: URL(string: url), isMindful: mindful)
+        }
+        #expect(app("sms://").directURL != nil)
+        #expect(app("https://example.com").directURL != nil)
+        #expect(app("googlechrome://").directURL == nil)      // third-party: through Ebb
+        #expect(app("google://").directURL == nil)
+        #expect(app("shortcuts://run-shortcut?name=Camera").directURL == nil)
+        #expect(app("maps://", mindful: true).directURL == nil)
+    }
+}

@@ -560,7 +560,6 @@ struct TargetEditor: View {
     @State private var value: String
     @State private var isMindful: Bool
     @State private var isHidden: Bool
-    @State private var throughEbb: Bool
 
     init(target: LaunchTarget?, widgetID: UUID? = nil) {
         original = target
@@ -568,7 +567,6 @@ struct TargetEditor: View {
         _name = State(initialValue: target?.name ?? "")
         _isMindful = State(initialValue: target?.isMindful ?? false)
         _isHidden = State(initialValue: target?.isHidden ?? false)
-        _throughEbb = State(initialValue: target?.opensThroughEbb ?? false)
         switch target?.method {
         case .urlScheme(let scheme)?:
             _kind = State(initialValue: .urlScheme); _value = State(initialValue: scheme)
@@ -603,13 +601,8 @@ struct TargetEditor: View {
             Section {
                 Toggle("Mindful pause", isOn: $isMindful)
                 Toggle("Hide from list", isOn: $isHidden)
-                if kind != .shortcut && !isMindful {
-                    Toggle("Open through Ebb", isOn: $throughEbb)
-                }
             } footer: {
-                Text(kind != .shortcut && !isMindful
-                     ? "Hidden apps only show up when you search for them. If tapping this app on a widget does nothing, turn on Open through Ebb."
-                     : "Hidden apps only show up when you search for them.")
+                Text("Hidden apps only show up when you search for them.")
             }
             if let original {
                 Section {
@@ -663,8 +656,7 @@ struct TargetEditor: View {
         case .website: .website(trimmedValue)
         }
         return LaunchTarget(id: id, name: trimmedName, method: method,
-                            isMindful: isMindful, isHidden: isHidden, bundleID: original?.bundleID,
-                            opensThroughEbb: throughEbb ? true : nil)
+                            isMindful: isMindful, isHidden: isHidden, bundleID: original?.bundleID)
     }
 
     private var placeholder: String {
