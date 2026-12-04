@@ -2,17 +2,6 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleURLTypes</key>
-	<array>
-		<dict>
-			<key>CFBundleURLName</key>
-			<string>mpbunce.Ebb</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>ebb</string>
-			</array>
-		</dict>
-	</array>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -28,26 +17,15 @@
 			</array>
 		</dict>
 	</array>
-	<key>LSSupportsOpeningDocumentsInPlace</key>
-	<false/>
-	<key>UTExportedTypeDeclarations</key>
+	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
-			<key>UTTypeConformsTo</key>
+			<key>CFBundleURLName</key>
+			<string>mpbunce.Ebb</string>
+			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>public.json</string>
+				<string>ebb</string>
 			</array>
-			<key>UTTypeDescription</key>
-			<string>Ebb Setup</string>
-			<key>UTTypeIdentifier</key>
-			<string>mpbunce.Ebb.setup</string>
-			<key>UTTypeTagSpecification</key>
-			<dict>
-				<key>public.filename-extension</key>
-				<array>
-					<string>ebbsetup</string>
-				</array>
-			</dict>
 		</dict>
 	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
@@ -104,6 +82,33 @@
 		<string>snapchat</string>
 		<string>linkedin</string>
 		<string>pinterest</string>
+	</array>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<false/>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.json</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Ebb Setup</string>
+			<key>UTTypeIdentifier</key>
+			<string>mpbunce.Ebb.setup</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>ebbsetup</string>
+				</array>
+			</dict>
+		</dict>
 	</array>
 </dict>
 </plist>

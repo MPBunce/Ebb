@@ -47,6 +47,9 @@ enum AppTab: String, Hashable {
 final class Router {
     var sheet: HomeSheet?
     var tab: AppTab = .habits
+    /// Ebb was opened only to pass a widget tap on to another app: show a plain screen,
+    /// not the tabs, so the stop in Ebb is as quiet as possible.
+    var handingOff = false
     var breather: BreatherRequest?
     /// A dashboard page a deep link asked for; the dashboard opens it and clears this.
     var pendingRoute: DashboardRoute?
@@ -98,7 +101,7 @@ final class Router {
             // and Insights see every launch). Wait a moment for Ebb to finish
             // activating; iOS won't open another app before then.
             let isMindful = store.target(id: id)?.isMindful ?? false
-            if isMindful { sheet = nil }
+            if isMindful { sheet = nil } else { handingOff = true }
             Task { @MainActor in
                 if isMindful {
                     // Let any open sheet finish closing before the pause covers the screen.
@@ -107,6 +110,9 @@ final class Router {
                     await Self.untilActive()
                 }
                 store.requestLaunch(id: id, retryIfRefused: true)
+                // If the app didn't open (iOS refused, or it isn't installed), show Ebb again.
+                try? await Task.sleep(for: .seconds(1.5))
+                handingOff = false
             }
         case .addTodo:
             sheet = nil
