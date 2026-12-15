@@ -152,6 +152,24 @@ struct TodoStoreToggleTests {
         #expect(TodoStore.load().first?.isDone == true)
     }
 
+    @Test func savingWritesTheSharedFileTheWidgetReads() throws {
+        let saved = TodoStore.load()
+        defer { TodoStore.save(saved) }
+        TodoStore.save([TodoItem(title: "Probe")])
+        // The widget reads this file, so it sees a new item as soon as it's saved.
+        let data = try Data(contentsOf: TodoStore.fileURL)
+        let onDisk = try JSONDecoder().decode([TodoItem].self, from: data)
+        #expect(onDisk.map(\.title) == ["Probe"])
+        #expect(AppGroup.defaults.data(forKey: "todos") == nil)
+    }
+
+    @Test func aListSavedByAnOlderVersionIsKept() throws {
+        let saved = TodoStore.load()
+        defer { TodoStore.save(saved) }
+        try? FileManager.default.removeItem(at: TodoStore.fileURL)
+        AppGroup.defaults.set(try JSONEncoder().encode([TodoItem(title: "Old")]), forKey: "todos")
+        #expect(TodoStore.load().map(\.title) == ["Old"])
+    }
 }
 
 struct ScreenshotImportTests {
