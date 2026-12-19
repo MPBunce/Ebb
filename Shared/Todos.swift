@@ -30,7 +30,14 @@ nonisolated extension TodoItem {
 }
 
 nonisolated enum TodoStore {
+    /// Where the list lived before 1.8 (2); read once to move it into the file.
     private static let key = "todos"
+
+    /// The list is a file in the app group, not shared defaults: a value set in defaults
+    /// reaches the widget's process asynchronously, so a widget refreshed right after
+    /// adding a to-do could read the old list and keep showing it until midnight. A file
+    /// written atomically is what every process reads, straight away.
+    static var fileURL: URL { AppGroup.containerURL.appendingPathComponent("todos.json") }
 
     /// The list as it should look at `date`: anything checked off before that day is gone.
     /// This never changes what's saved, because widgets draw their future entries ahead of
@@ -41,6 +48,10 @@ nonisolated enum TodoStore {
 
     /// Everything saved, including items finished on earlier days.
     private static func stored() -> [TodoItem] {
+        if let data = try? Data(contentsOf: fileURL) {
+            return (try? JSONDecoder().decode([TodoItem].self, from: data)) ?? []
+        }
+        // First run with the file: bring over the list saved in defaults.
         guard let data = AppGroup.defaults.data(forKey: key),
               let items = try? JSONDecoder().decode([TodoItem].self, from: data) else { return [] }
         return items
@@ -56,7 +67,12 @@ nonisolated enum TodoStore {
     }
 
     static func save(_ items: [TodoItem]) {
-        if let data = try? JSONEncoder().encode(items) {
+        guard let data = try? JSONEncoder().encode(items) else { return }
+        do {
+            try data.write(to: fileURL, options: .atomic)
+            AppGroup.defaults.removeObject(forKey: key)
+        } catch {
+            // Can't write the file (no app group container): keep it in defaults instead.
             AppGroup.defaults.set(data, forKey: key)
         }
     }
