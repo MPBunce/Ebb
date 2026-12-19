@@ -198,7 +198,7 @@ struct SetupShareRows: View {
             if let fileURL {
                 ShareLink(item: fileURL, preview: SharePreview("Ebb Setup")) {
                     SettingsRow(icon: "square.and.arrow.up", tint: .teal, title: "Share my setup",
-                                subtitle: "Send your apps and widgets to another iPhone")
+                                subtitle: "Send your apps and widgets to another iPhone", showsChevron: true)
                 }
             }
             Button { isImporting = true } label: {

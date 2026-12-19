@@ -33,7 +33,9 @@ struct SceneRenderTests {
         #expect(abs(large.width - 359.67) < 0.01)
     }
 
-    @Test func matchesAnEmptyHomeScreenScreenshot() throws {
+    // Slices are saved in the App Group, which only signed builds can open.
+    @Test(.enabled(if: SceneSlices.folder != nil, "Needs the App Group, so a signed build"))
+    func matchesAnEmptyHomeScreenScreenshot() throws {
         let (points, scale) = SceneRenderer.screenSize()
         let size = CGSize(width: points.width * scale, height: points.height * scale)
         let screenshot = SceneRenderer.render(.forest, size: size)

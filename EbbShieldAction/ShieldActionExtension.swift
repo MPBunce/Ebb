@@ -23,7 +23,9 @@ final class ShieldActionExtension: ShieldActionDelegate {
             // Closed the block screen instead of unlocking: an app visit avoided.
             TimeSaved.recordBlockedClose()
             completionHandler(.close)
-        @unknown default:
+        default:
+            // iOS 27's secondary-button submenu items: Ebb's shields don't set any, so these
+            // can't arrive. Anything else Apple adds closes the shield, like the primary button.
             completionHandler(.close)
         }
     }

@@ -33,6 +33,7 @@ struct EbbApp: App {
                 .task { HabitReminders.schedule(HabitStore.loadAll()) }
                 #if DEBUG
                 .task { Self.applyDebugScene() }
+                .task { Self.seedDemoApps(into: store) }
                 #endif
                 .onOpenURL { url in
                     if url.isFileURL {
@@ -77,6 +78,16 @@ struct EbbApp: App {
             TodoItem(title: "Groceries", completedAt: today),
             TodoItem(title: "Book flights for December"),
         ])
+    }
+
+    /// Demo runs also get a few apps on the first app widget, so the Home Screen tab isn't empty.
+    @MainActor
+    private static func seedDemoApps(into store: LauncherStore) {
+        guard UserDefaults.standard.bool(forKey: "EbbDemo"), store.targets.isEmpty else { return }
+        for name in ["Messages", "Maps", "Calendar", "Notes", "Mail", "Instagram"] {
+            guard let app = AppCatalog.apps.first(where: { $0.name == name }) else { continue }
+            store.addToFirstOpenList(store.add(app.makeTarget()).id)
+        }
     }
 
     /// Development builds: `EBB_SCENE=aurora EBB_ICONS=large` applies a scene at launch and

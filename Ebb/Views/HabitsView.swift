@@ -82,9 +82,11 @@ struct HabitsView: View {
                     }
                 }
             } footer: {
+                // The tip only makes sense once there's a habit to tap.
+                let tip = active.isEmpty ? "" : "Tap a habit's name for its history and options."
                 Text(store.isPlus
-                     ? "Tap a habit's name for its history and options."
-                     : "\(min(active.count, EbbPlus.freeHabits)) of \(EbbPlus.freeHabits) free habits. Tap a habit's name for its history and options.")
+                     ? tip
+                     : "\(min(active.count, EbbPlus.freeHabits)) of \(EbbPlus.freeHabits) free habits. \(tip)")
             }
 
             if active.isEmpty {
