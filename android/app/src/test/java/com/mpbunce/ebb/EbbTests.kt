@@ -196,3 +196,20 @@ class LauncherTests {
         assertEquals(ThemeId.TokyoNight, ThemeId.from("nope"))
     }
 }
+
+class HabitEditTests {
+    @Test fun editingInPlaceKeepsHistory() {
+        val h = Habit(name = "Read"); listOf(3, 4, 5).forEach { h.toggle(d(it)) }
+        h.name = "Read 20 pages"; h.schedule = Schedule.Days(setOf(2, 4, 6)); h.target = 1; h.allowsSkip = true
+        assertEquals(3, h.completions.size)
+        assertEquals("Mon, Wed, Fri", h.schedule.label)
+        assertTrue(Habit.listFromJson(Habit.listToJson(listOf(h))).single().allowsSkip)
+    }
+
+    @Test fun changingToWeeklyChangesTheStreakUnit() {
+        val h = Habit(name = "Gym"); listOf(5, 8, 13, 15).forEach { h.toggle(d(it)) }
+        h.schedule = Schedule.Weekly(2)
+        assertEquals(2, h.streak(d(16)))
+        assertEquals("2 weeks", h.streakText(d(16)))
+    }
+}

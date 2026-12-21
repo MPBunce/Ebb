@@ -25,6 +25,9 @@ class EbbViewModel(app: Application) : AndroidViewModel(app) {
     /** Bumped when Home is pressed so the pager returns to the apps page. */
     var homeTick by mutableStateOf(0); private set
     var theme by mutableStateOf(ThemeId.from(prefs.getString("theme", null)))
+    /** 24-hour clock; starts as the phone's own setting. */
+    var clock24 by mutableStateOf(prefs.getBoolean("clock24", android.text.format.DateFormat.is24HourFormat(app)))
+    fun saveClock24(on: Boolean) { clock24 = on; prefs.edit().putBoolean("clock24", on).apply() }
 
     fun goHome() { screen = Screen.Home; homeTick++ }
     fun saveTheme(t: ThemeId) { theme = t; prefs.edit().putString("theme", t.name).apply() }
@@ -101,6 +104,8 @@ class EbbViewModel(app: Application) : AndroidViewModel(app) {
 
     // Habits
     private fun saveHabits() { prefs.edit().putString("habits", Habit.listToJson(habits)).apply(); bump() }
+    /** Call after editing a habit in place. */
+    fun habitsChanged() = saveHabits()
     fun activeHabits() = habits.filter { !it.isArchived }
     fun addHabit(h: Habit) { h.createdAt = LocalDate.now(); habits = habits + h; saveHabits() }
     fun tapHabit(h: Habit) { h.toggle(LocalDate.now()); saveHabits() }
@@ -112,6 +117,7 @@ class EbbViewModel(app: Application) : AndroidViewModel(app) {
     private fun saveTodos() { prefs.edit().putString("todos", Todos.toJson(todos)).apply(); bump() }
     fun addTodo(title: String) { if (title.isNotBlank()) { todos = todos + TodoItem(title = title.trim()); saveTodos() } }
     fun toggleTodo(t: TodoItem) { t.completedAt = if (t.isDone) null else System.currentTimeMillis(); saveTodos() }
+    fun renameTodo(t: TodoItem, title: String) { if (title.isNotBlank()) { t.title = title.trim(); saveTodos() } }
     fun deleteTodo(t: TodoItem) { todos = todos - t; saveTodos() }
 
     // Settings

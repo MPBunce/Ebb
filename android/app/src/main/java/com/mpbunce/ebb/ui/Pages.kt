@@ -18,7 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -48,6 +50,10 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/** "21:33", or "9:33 pm" in the 12-hour clock. */
+private fun clockText(now: LocalDateTime, h24: Boolean): String =
+    now.format(DateTimeFormatter.ofPattern(if (h24) "HH:mm" else "h:mm a", Locale.getDefault())).lowercase()
+
 private val pageNames = listOf("time", "apps", "today")
 
 /** Three pages: time on the left, your apps in the middle (home), habits and to-dos on the right. */
@@ -63,7 +69,7 @@ fun HomeScreen(vm: EbbViewModel) {
     LaunchedEffect(Unit) { while (true) { now = LocalDateTime.now(); delay(10_000) } }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
-        StatusLine(pager.currentPage, now, Modifier.padding(horizontal = 20.dp)) { p -> scope.launch { pager.animateScrollToPage(p) } }
+        StatusLine(pager.currentPage, now, vm.clock24, Modifier.padding(horizontal = 20.dp)) { p -> scope.launch { pager.animateScrollToPage(p) } }
         HorizontalPager(pageCount = 3, state = pager, modifier = Modifier.weight(1f)) { page ->
             when (page) {
                 0 -> TimePage(vm, now)
@@ -77,7 +83,7 @@ fun HomeScreen(vm: EbbViewModel) {
 
 /** `time  [apps]  today` and the clock, like a bar at the top of a tiling desktop. */
 @Composable
-private fun StatusLine(page: Int, now: LocalDateTime, modifier: Modifier, go: (Int) -> Unit) {
+private fun StatusLine(page: Int, now: LocalDateTime, h24: Boolean, modifier: Modifier, go: (Int) -> Unit) {
     val mu = MaterialTheme.colorScheme.onSurfaceVariant
     val ac = MaterialTheme.colorScheme.primary
     Column(modifier) {
@@ -87,7 +93,7 @@ private fun StatusLine(page: Int, now: LocalDateTime, modifier: Modifier, go: (I
                     color = if (i == page) ac else mu, fontSize = 13.sp)
             }
             Spacer(Modifier.weight(1f))
-            Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), color = mu, fontSize = 13.sp)
+            Text(clockText(now, h24), color = mu, fontSize = 13.sp)
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.surfaceVariant))
     }
@@ -145,8 +151,9 @@ private fun TimePage(vm: EbbViewModel, now: LocalDateTime) {
     val week = weekOfYear(today)
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).verticalScroll(rememberScrollState())) {
         Text(today.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())).lowercase(), Modifier.padding(top = 14.dp), color = mu, fontSize = 12.sp)
-        Text(now.format(DateTimeFormatter.ofPattern("HH")) + "\n" + now.format(DateTimeFormatter.ofPattern("mm")),
+        Text(now.format(DateTimeFormatter.ofPattern(if (vm.clock24) "HH" else "h")) + "\n" + now.format(DateTimeFormatter.ofPattern("mm")),
             Modifier.padding(top = 10.dp), fontSize = 92.sp, lineHeight = 84.sp, fontWeight = FontWeight.Light, letterSpacing = (-4).sp)
+        if (!vm.clock24) Text(now.format(DateTimeFormatter.ofPattern("a", Locale.getDefault())).lowercase(), Modifier.padding(top = 6.dp), color = mu, fontSize = 14.sp)
 
         Text("${today.year}  ·  week $week of 52", Modifier.padding(top = 30.dp, bottom = 12.dp), color = mu, fontSize = 12.sp)
         for (r in 0 until 4) {
@@ -192,6 +199,8 @@ private fun TodayPage(vm: EbbViewModel, today: LocalDate) {
     val ac = MaterialTheme.colorScheme.primary
     var adding by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<Habit?>(null) }
+    var editing by remember { mutableStateOf<Habit?>(null) }
+    var editTodo by remember { mutableStateOf<TodoItem?>(null) }
     var text by remember { mutableStateOf("") }
     val week = remember(today) { DayKey.days(today, 7) }
 
@@ -216,23 +225,33 @@ private fun TodayPage(vm: EbbViewModel, today: LocalDate) {
             val todos = vm.visibleTodos()
             if (todos.isEmpty()) Text("all clear.", color = mu, fontSize = 14.sp, modifier = Modifier.padding(vertical = 6.dp))
             todos.forEach { t ->
-                Row(Modifier.fillMaxWidth().combinedClickable(onClick = { vm.toggleTodo(t) }, onLongClick = { vm.deleteTodo(t) }).padding(vertical = 9.dp)) {
+                Row(Modifier.fillMaxWidth().combinedClickable(onClick = { vm.toggleTodo(t) }, onLongClick = { editTodo = t }).padding(vertical = 9.dp)) {
                     Text(if (t.isDone) "[x]" else "[ ]", color = if (t.isDone) ac else mu, fontSize = 15.sp)
                     Text("  " + t.title.lowercase(), fontSize = 15.sp, textDecoration = if (t.isDone) TextDecoration.LineThrough else null,
                         color = if (t.isDone) mu else MaterialTheme.colorScheme.onSurface)
                 }
             }
-            if (todos.isNotEmpty()) Text("tap to check · hold to delete", Modifier.padding(top = 8.dp), color = mu, fontSize = 11.sp)
+            if (todos.isNotEmpty()) Text("tap to check · hold to edit", Modifier.padding(top = 8.dp), color = mu, fontSize = 11.sp)
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(text, { text = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text("+ add a to-do") },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, capitalization = KeyboardCapitalization.Sentences),
                 keyboardActions = KeyboardActions(onDone = { vm.addTodo(text); text = "" }), textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp))
-            TextAction("+ habit", { adding = true })
+            Text("+ habit", Modifier.clip(RoundedCornerShape(6.dp)).clickable { adding = true }.padding(horizontal = 10.dp, vertical = 12.dp), color = mu, fontSize = 14.sp)
         }
     }
-    if (adding) AddHabitDialog({ adding = false }) { vm.addHabit(it); adding = false }
-    detail?.let { h -> HabitDetailDialog(vm, h, today) { detail = null } }
+    if (adding) HabitDialog(null, { adding = false }) { vm.addHabit(it); adding = false }
+    editing?.let { h -> HabitDialog(h, { editing = null }) { vm.habitsChanged(); editing = null } }
+    detail?.let { h -> HabitDetailDialog(vm, h, today, onEdit = { editing = h; detail = null }) { detail = null } }
+    editTodo?.let { t ->
+        var title by remember(t) { mutableStateOf(t.title) }
+        AlertDialog(
+            onDismissRequest = { editTodo = null }, title = { Text("edit to-do") },
+            text = { OutlinedTextField(title, { title = it }, singleLine = true) },
+            confirmButton = { TextButton(onClick = { vm.renameTodo(t, title); editTodo = null }) { Text("save") } },
+            dismissButton = { Row { TextButton(onClick = { vm.deleteTodo(t); editTodo = null }) { Text("delete") }; TextButton(onClick = { editTodo = null }) { Text("cancel") } } },
+        )
+    }
 }
 
 // ---- Launcher ----

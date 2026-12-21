@@ -35,10 +35,10 @@ fun EbbTheme(theme: ThemeId, content: @Composable () -> Unit) {
     val bg = Color(theme.bg); val fg = Color(theme.fg); val mu = Color(theme.muted); val ac = Color(theme.accent); val sf = Color(theme.surface)
     val scheme = if (theme.dark) {
         darkColorScheme(primary = ac, onPrimary = bg, background = bg, onBackground = fg, surface = sf, onSurface = fg, surfaceVariant = sf,
-            onSurfaceVariant = mu, secondaryContainer = sf, onSecondaryContainer = fg, outline = mu, outlineVariant = sf, surfaceTint = sf)
+            onSurfaceVariant = mu, secondaryContainer = ac.copy(alpha = 0.28f), onSecondaryContainer = fg, outline = mu, outlineVariant = sf, surfaceTint = sf)
     } else {
         lightColorScheme(primary = ac, onPrimary = bg, background = bg, onBackground = fg, surface = sf, onSurface = fg, surfaceVariant = sf,
-            onSurfaceVariant = mu, secondaryContainer = sf, onSecondaryContainer = fg, outline = mu, outlineVariant = sf, surfaceTint = sf)
+            onSurfaceVariant = mu, secondaryContainer = ac.copy(alpha = 0.28f), onSecondaryContainer = fg, outline = mu, outlineVariant = sf, surfaceTint = sf)
     }
     val view = LocalView.current
     if (!view.isInEditMode) SideEffect {

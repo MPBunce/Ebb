@@ -16,10 +16,11 @@ Package `com.mpbunce.ebb`, minSdk 26. State is kept in SharedPreferences on the 
   - **today** (right): habits (`[x]`, a week of blocks, streak) and to-dos. Tap to check, hold a habit for details or a to-do to delete it, add from the bottom.
 - **Launcher**: type to filter every installed app. Prefix matches rank first, then word starts, then anywhere, then letters in order. The top match is highlighted and Enter opens it. Long-press an app to pin it or add a mindful pause.
 - **Mindful pause**: a 5-second breathing screen before chosen apps. "Let it go" counts a typical visit as time given back (an estimate).
-- **Habits**: daily, weekdays, weekends or N times a week; counted habits; streaks that ignore days off; forgive one miss a week; planned days off; "never miss twice"; best streak, 30-day count and month rate.
+- **Habits**: editable (name, cue, times a day, every day, chosen days or N times a week); daily, weekdays, weekends or N times a week; counted habits; streaks that ignore days off; forgive one miss a week; planned days off; "never miss twice"; best streak, 30-day count and month rate.
 - **To-do**: finished items clear at midnight.
 - **Themes** (Settings), in the style of Omarchy: Tokyo Night (default), Gruvbox, Catppuccin, Nord, Rosé Pine, and a light Paper. Monospace type throughout.
-- 27 unit tests (habit rules, to-dos, progress, time saved, app search ranking, theme palettes).
+- **Clock**: 24-hour or 12-hour in Settings (starts as the phone's own setting). To-dos can be edited too (hold one).
+- 29 unit tests (habit rules, to-dos, progress, time saved, app search ranking, theme palettes).
 
 ## Not ported
 

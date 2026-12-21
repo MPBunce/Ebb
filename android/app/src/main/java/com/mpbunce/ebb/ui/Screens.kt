@@ -4,6 +4,7 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -59,18 +60,24 @@ fun MindfulPause(app: AppInfo, onOpen: () -> Unit, onLetGo: () -> Unit) {
     )
 }
 
-private val scheduleOptions = listOf("every day" to Schedule.Daily, "weekdays" to Schedule.weekdays, "weekends" to Schedule.Days(setOf(1, 7)), "3× a week" to Schedule.Weekly(3))
+private enum class Repeat(val label: String) { Every("every day"), Days("some days"), Weekly("n× a week") }
+private val dayChips = listOf(2 to "m", 3 to "t", 4 to "w", 5 to "t", 6 to "f", 7 to "s", 1 to "s")
 
+/** Adds a habit, or edits [initial] in place: name, cue, times a day, which days, and forgiveness. */
 @Composable
-fun AddHabitDialog(onDismiss: () -> Unit, onAdd: (Habit) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var cue by remember { mutableStateOf("") }
-    var target by remember { mutableStateOf("1") }
-    var schedule by remember { mutableStateOf(scheduleOptions[0]) }
-    var forgiving by remember { mutableStateOf(false) }
+fun HabitDialog(initial: Habit?, onDismiss: () -> Unit, onSave: (Habit) -> Unit) {
+    var name by remember { mutableStateOf(initial?.name ?: "") }
+    var cue by remember { mutableStateOf(initial?.cue ?: "") }
+    var target by remember { mutableStateOf((initial?.target ?: 1).toString()) }
+    val sch = initial?.schedule
+    var repeat by remember { mutableStateOf(when (sch) { is Schedule.Days -> Repeat.Days; is Schedule.Weekly -> Repeat.Weekly; else -> Repeat.Every }) }
+    var days by remember { mutableStateOf((sch as? Schedule.Days)?.days ?: setOf(2, 3, 4, 5, 6)) }
+    var times by remember { mutableStateOf((sch as? Schedule.Weekly)?.times ?: 3) }
+    var forgiving by remember { mutableStateOf(initial?.allowsSkip ?: false) }
+    val ac = MaterialTheme.colorScheme.primary
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("new habit") },
+        title = { Text(if (initial == null) "new habit" else "edit habit") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(name, { name = it }, label = { Text("name") }, singleLine = true)
@@ -79,8 +86,27 @@ fun AddHabitDialog(onDismiss: () -> Unit, onAdd: (Habit) -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(target, { target = it.filter(Char::isDigit).take(3) }, label = { Text("times a day") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                Spacer(Modifier.height(8.dp))
-                scheduleOptions.chunked(2).forEach { row -> Chips(row, schedule, { it.first }, { schedule = it }) }
+                Spacer(Modifier.height(10.dp))
+                Repeat.values().toList().chunked(2).forEach { row -> Chips(row, repeat, { it.label }, { repeat = it }) }
+                if (repeat == Repeat.Days) {
+                    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        dayChips.forEach { (n, l) ->
+                            val on = n in days
+                            Box(Modifier.size(34.dp).clip(CircleShape).background(if (on) ac else androidx.compose.ui.graphics.Color.Transparent)
+                                .border(1.dp, if (on) ac else MaterialTheme.colorScheme.onSurfaceVariant, CircleShape)
+                                .clickable { days = if (on) days - n else days + n }, contentAlignment = Alignment.Center) {
+                                Text(l, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+                if (repeat == Repeat.Weekly) {
+                    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TextAction("−", { times = (times - 1).coerceAtLeast(1) })
+                        Text("$times× a week")
+                        TextAction("+", { times = (times + 1).coerceAtMost(7) })
+                    }
+                }
                 Row(Modifier.fillMaxWidth().clickable { forgiving = !forgiving }.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(forgiving, { forgiving = it }); Text("forgive one miss a week")
                 }
@@ -88,27 +114,39 @@ fun AddHabitDialog(onDismiss: () -> Unit, onAdd: (Habit) -> Unit) {
         },
         confirmButton = {
             TextButton(enabled = name.isNotBlank(), onClick = {
-                onAdd(Habit(name = name.trim(), schedule = schedule.second, target = target.toIntOrNull()?.coerceAtLeast(1) ?: 1,
-                    allowsSkip = forgiving, cue = cue.trim().ifEmpty { null }))
-            }) { Text("add") }
+                val schedule = when (repeat) {
+                    Repeat.Every -> Schedule.Daily
+                    Repeat.Days -> if (days.isEmpty()) Schedule.Daily else Schedule.Days(days)
+                    Repeat.Weekly -> Schedule.Weekly(times)
+                }
+                val goal = target.toIntOrNull()?.coerceAtLeast(1) ?: 1
+                if (initial == null) {
+                    onSave(Habit(name = name.trim(), schedule = schedule, target = goal, allowsSkip = forgiving, cue = cue.trim().ifEmpty { null }))
+                } else {
+                    initial.name = name.trim(); initial.cue = cue.trim().ifEmpty { null }; initial.target = goal
+                    initial.schedule = schedule; initial.allowsSkip = forgiving
+                    onSave(initial)
+                }
+            }) { Text("save") }
         },
         dismissButton = { TextButton(onDismiss) { Text("cancel") } },
     )
 }
 
 @Composable
-fun HabitDetailDialog(vm: EbbViewModel, h: Habit, today: LocalDate, onClose: () -> Unit) {
+fun HabitDetailDialog(vm: EbbViewModel, h: Habit, today: LocalDate, onEdit: () -> Unit, onClose: () -> Unit) {
     AlertDialog(onDismissRequest = onClose, confirmButton = { TextButton(onClose) { Text("done") } }, title = { Text(h.name.lowercase()) },
         text = {
             Column {
                 h.cueText?.let { Caption(it.lowercase(), Modifier.padding(bottom = 6.dp)) }
                 KeyValue("streak", h.streakText(today))
-                KeyValue("best", "${h.longestStreak(today)} ${if (h.schedule.isWeekly) "weeks" else "days"}")
+                KeyValue("best", h.longestStreak(today).let { n -> "$n " + (if (h.schedule.isWeekly) "week" else "day") + (if (n == 1) "" else "s") })
                 KeyValue("last 30 days", "${h.doneCount(30, today)} done")
                 h.monthRate(today)?.let { KeyValue("this month", "${(it * 100).toInt()}%") }
                 KeyValue("days off left", "${h.skipsLeft(today)} this month")
                 if (h.isCounted) TextAction("one fewer", { vm.untapHabit(h) })
                 if (h.canSkip(today) || h.isSkipped(today)) TextAction(if (h.isSkipped(today)) "take today's day off back" else "take today off", { vm.skipToday(h) })
+                TextAction("edit habit", onEdit)
                 TextAction("delete habit", { vm.deleteHabit(h); onClose() })
             }
         })
@@ -136,6 +174,9 @@ fun SettingsScreen(vm: EbbViewModel) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Label("theme")
             ThemeId.values().toList().chunked(2).forEach { row -> Chips(row, vm.theme, { it.label.lowercase() }, { vm.saveTheme(it) }) }
+
+            Label("clock")
+            Chips(listOf(true, false), vm.clock24, { if (it) "24-hour" else "12-hour" }, { vm.saveClock24(it) })
 
             Label("home screen")
             Text("make ebb your home screen so it opens whenever you press home.", style = MaterialTheme.typography.bodyMedium)
