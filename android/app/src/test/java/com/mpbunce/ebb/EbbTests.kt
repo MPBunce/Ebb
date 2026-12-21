@@ -1,0 +1,162 @@
+package com.mpbunce.ebb
+
+import com.mpbunce.ebb.core.*
+import org.junit.Assert.*
+import org.junit.Test
+import java.time.LocalDate
+
+private fun d(day: Int) = LocalDate.of(2026, 10, day)   // Oct 5 2026 is a Monday
+
+class HabitTests {
+    @Test fun streakCountsBackFromToday() {
+        val h = Habit(name = "Read"); listOf(3, 4, 5).forEach { h.toggle(d(it)) }
+        assertEquals(3, h.streak(d(5)))
+    }
+
+    @Test fun streakSurvivesUntilTodayIsDone() {
+        val h = Habit(name = "Walk"); listOf(3, 4).forEach { h.toggle(d(it)) }
+        assertEquals(2, h.streak(d(5)))
+        assertEquals(0, h.streak(d(6))) // a missed day breaks it
+    }
+
+    @Test fun toggleTwiceUndoes() {
+        val h = Habit(name = "Stretch"); h.toggle(d(5)); h.toggle(d(5))
+        assertFalse(h.isDone(d(5)))
+    }
+
+    @Test fun daysOffDontBreakAStreak() {
+        val h = Habit(name = "Run", schedule = Schedule.weekdays); (5..9).forEach { h.toggle(d(it)) }
+        assertEquals(5, h.streak(d(11)))
+        assertEquals(5, h.streak(d(12)))
+    }
+
+    @Test fun oneMissAWeekCanBeForgiven() {
+        val h = Habit(name = "Read", allowsSkip = true); listOf(5, 6, 8, 9).forEach { h.toggle(d(it)) }
+        assertEquals(4, h.streak(d(9)))
+        h.allowsSkip = false
+        assertEquals(2, h.streak(d(9)))
+        val twice = Habit(name = "Read", allowsSkip = true); listOf(5, 8, 9).forEach { twice.toggle(d(it)) }
+        assertEquals(2, twice.streak(d(9)))
+    }
+
+    @Test fun countedHabitsFillUpThenReset() {
+        val h = Habit(name = "Water", target = 3)
+        h.toggle(d(5)); h.toggle(d(5))
+        assertEquals(2, h.count(d(5))); assertFalse(h.isDone(d(5)))
+        h.toggle(d(5)); assertTrue(h.isDone(d(5)))
+        h.decrement(d(5))
+        assertEquals(2, h.count(d(5))); assertFalse(h.isDone(d(5)))
+    }
+
+    @Test fun weeklyHabitsStreakInWeeks() {
+        val h = Habit(name = "Gym", schedule = Schedule.Weekly(2)); listOf(5, 8, 13, 15, 20).forEach { h.toggle(d(it)) }
+        assertEquals(2, h.streak(d(21)))
+        h.toggle(d(22))
+        assertEquals(3, h.streak(d(22)))
+    }
+
+    @Test fun skippedDaysAreDaysOffNotMisses() {
+        val h = Habit(name = "Read"); listOf(5, 6, 8).forEach { h.toggle(d(it)) }
+        h.toggleSkip(d(7))
+        assertTrue(h.isSkipped(d(7)))
+        assertEquals(3, h.streak(d(8)))
+        assertEquals(1, h.skipsLeft(d(8)))
+        h.toggleSkip(d(1)); h.toggleSkip(d(2)) // only two a month
+        assertEquals(0, h.skipsLeft(d(8)))
+    }
+
+    @Test fun comebackAfterOneMiss() {
+        val h = Habit(name = "Read"); listOf(3, 4).forEach { h.toggle(d(it)) }
+        assertTrue(h.needsComeback(d(6))) // missed the 5th, due today
+        h.toggle(d(5)); assertFalse(h.needsComeback(d(6)))
+    }
+
+    @Test fun longestStreakKeepsTheBestRun() {
+        val h = Habit(name = "Read"); listOf(1, 2, 3, 4, 7, 8).forEach { h.toggle(d(it)) }
+        assertEquals(4, h.longestStreak(d(8)))
+        assertEquals(2, h.streak(d(8)))
+    }
+
+    @Test fun monthRate() {
+        val h = Habit(name = "Read", createdAt = d(1)); listOf(1, 2, 3).forEach { h.toggle(d(it)) }
+        assertEquals(1.0, h.monthRate(d(4))!!, 0.001)  // today only counts once it's done
+        assertEquals(0.75, h.monthRate(d(5))!!, 0.001) // 3 of the 4 finished days
+    }
+
+    @Test fun cueReadsAsASentence() {
+        assertEquals("After I get into bed", Habit(name = "Read", cue = "I get into bed").cueText)
+        assertEquals("When I wake up", Habit(name = "Read", cue = "When I wake up").cueText)
+        assertNull(Habit(name = "Read", cue = "  ").cueText)
+    }
+
+    @Test fun savingAndLoadingKeepsEverything() {
+        val h = Habit(name = "Water", target = 8, schedule = Schedule.Days(setOf(2, 4)), cue = "coffee", allowsSkip = true, createdAt = d(1))
+        h.toggle(d(5)); h.toggleSkip(d(7))
+        val back = Habit.listFromJson(Habit.listToJson(listOf(h))).single()
+        assertEquals("Water", back.name); assertEquals(8, back.target); assertEquals(Schedule.Days(setOf(2, 4)), back.schedule)
+        assertEquals(1, back.count(d(5))); assertTrue(back.isSkipped(d(7))); assertEquals(d(1), back.createdAt); assertTrue(back.allowsSkip)
+    }
+
+    @Test fun oldSavedHabitsStillLoad() {
+        val h = Habit.listFromJson("""[{"id":"7E7B","name":"Read","completions":["2026-10-05"]}]""").single()
+        assertEquals("Read", h.name); assertEquals(Schedule.Daily, h.schedule); assertEquals(1, h.target); assertFalse(h.isArchived)
+        assertTrue(h.isDone(d(5)))
+    }
+
+    @Test fun scheduleLabels() {
+        assertEquals("Weekdays", Schedule.weekdays.label); assertEquals("Weekends", Schedule.Days(setOf(1, 7)).label)
+        assertEquals("Mon, Wed", Schedule.Days(setOf(2, 4)).label); assertEquals("3× a week", Schedule.Weekly(3).label)
+        assertEquals(2, DayKey.weekday(d(5))); assertEquals(1, DayKey.weekday(d(4)))
+    }
+}
+
+class TodoTests {
+    private val midnight = 1_000_000L
+
+    @Test fun finishedTodosClearAtMidnight() {
+        val items = listOf(TodoItem(title = "Email"), TodoItem(title = "Groceries", completedAt = midnight + 5), TodoItem(title = "Laundry", completedAt = midnight - 5))
+        assertEquals(listOf("Email", "Groceries"), Todos.clearingFinished(items, midnight + 100, midnight).map { it.title })
+        assertEquals(listOf("Email"), Todos.clearingFinished(items, midnight + 90_000_000, midnight + 86_400_000).map { it.title })
+    }
+
+    @Test fun openTodosComeFirst() {
+        val items = listOf(TodoItem(title = "A", completedAt = 1), TodoItem(title = "B"), TodoItem(title = "C"))
+        assertEquals(listOf("B", "C", "A"), Todos.ordered(items).map { it.title })
+    }
+
+    @Test fun roundTrips() {
+        val back = Todos.fromJson(Todos.toJson(listOf(TodoItem(title = "A", completedAt = 5, isSomeday = true), TodoItem(title = "B"))))
+        assertEquals(listOf("A", "B"), back.map { it.title }); assertEquals(5L, back[0].completedAt); assertTrue(back[0].isSomeday)
+        assertNull(back[1].completedAt)
+        assertFalse(Todos.fromJson("""[{"id":"x","title":"Email"}]""").single().isSomeday)
+    }
+}
+
+class ProgressTests {
+    @Test fun periodFractions() {
+        assertEquals(0.0, TimeProgress.year(LocalDate.of(2026, 1, 1)), 0.0)
+        assertEquals(181 / 365.0, TimeProgress.year(LocalDate.of(2026, 7, 1)), 0.001)
+        assertEquals(0.0, TimeProgress.week(LocalDate.of(2026, 10, 4)), 0.0) // Sunday starts the week
+        assertEquals(1 / 7.0, TimeProgress.week(d(5)), 0.0001)
+        assertEquals(4 / 31.0, TimeProgress.month(d(5)), 0.0001)
+    }
+
+    @Test fun lifeProgress() {
+        val now = LocalDate.of(2026, 10, 5)
+        val life = LifeProgress(LocalDate.of(1990, 10, 5), Sex.Unspecified.lifeExpectancy)
+        assertEquals(36, life.age(now))
+        assertEquals(36.0 / 78.4, life.fraction(now), 0.002)
+        val lived = life.breakdown(false, now)
+        assertEquals(36, lived.years); assertFalse(lived.isExtraTime)
+        val left = life.breakdown(true, now)
+        assertEquals(42, left.years); assertTrue(left.weeks in 2150..2250)
+        val old = LifeProgress(LocalDate.of(1900, 1, 1), 78.4)
+        assertTrue(old.isInExtraTime(now)); assertEquals(1.0, old.fraction(now), 0.0); assertTrue(old.breakdown(true, now).isExtraTime)
+    }
+
+    @Test fun timeSavedUsesTypicalVisits() {
+        assertEquals(7, TimeSaved.minutes("YouTube")); assertEquals(3, TimeSaved.minutes("Whatever"))
+        assertEquals(5, TimeSaved.minutes(null, 5))
+        assertEquals("45 min", TimeSaved.text(45)); assertEquals("1.5 hours", TimeSaved.text(90))
+    }
+}
