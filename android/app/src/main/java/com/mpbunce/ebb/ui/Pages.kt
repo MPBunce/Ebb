@@ -181,8 +181,8 @@ private fun TimePage(vm: EbbViewModel, now: LocalDateTime) {
     val week = weekOfYear(today)
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).verticalScroll(rememberScrollState())) {
         Text(today.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())).lowercase(), Modifier.padding(top = 14.dp), color = mu, fontSize = 12.sp)
-        Text(now.format(DateTimeFormatter.ofPattern(if (vm.clock24) "HH" else "h")) + "\n" + now.format(DateTimeFormatter.ofPattern("mm")),
-            Modifier.padding(top = 10.dp), fontSize = 92.sp, lineHeight = 84.sp, fontWeight = FontWeight.Light, letterSpacing = (-4).sp)
+        Text(now.format(DateTimeFormatter.ofPattern(if (vm.clock24) "HH:mm" else "h:mm")),
+            Modifier.padding(top = 10.dp), fontSize = 84.sp, fontWeight = FontWeight.Light, letterSpacing = (-3).sp, maxLines = 1, softWrap = false)
         if (!vm.clock24) Text(now.format(DateTimeFormatter.ofPattern("a", Locale.getDefault())).lowercase(), Modifier.padding(top = 6.dp), color = mu, fontSize = 14.sp)
 
         Text("${today.year}  ·  week $week of 52", Modifier.padding(top = 30.dp, bottom = 12.dp), color = mu, fontSize = 12.sp)
