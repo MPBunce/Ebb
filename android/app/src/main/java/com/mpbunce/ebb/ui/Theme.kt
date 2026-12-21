@@ -1,34 +1,53 @@
 package com.mpbunce.ebb.ui
 
+import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import com.mpbunce.ebb.core.ThemeId
 
-/** Midnight in the dark, Paper in the light: plain colours, no decoration. */
+private fun TextStyle.m() = copy(fontFamily = FontFamily.Monospace)
+
+private fun monoTypography(): Typography {
+    val d = Typography()
+    return Typography(
+        d.displayLarge.m(), d.displayMedium.m(), d.displaySmall.m(), d.headlineLarge.m(), d.headlineMedium.m(), d.headlineSmall.m(),
+        d.titleLarge.m(), d.titleMedium.m(), d.titleSmall.m(), d.bodyLarge.m(), d.bodyMedium.m(), d.bodySmall.m(),
+        d.labelLarge.m(), d.labelMedium.m(), d.labelSmall.m(),
+    )
+}
+
+/** A terminal palette applied to the whole app: monospace type, flat surfaces, one accent. */
 @Composable
-fun EbbTheme(content: @Composable () -> Unit) {
-    val scheme = if (isSystemInDarkTheme()) {
-        darkColorScheme(
-            primary = Color(0xFF8FD0D3), onPrimary = Color(0xFF00363A), background = Color(0xFF0B0D10), surface = Color(0xFF14181C),
-            onBackground = Color(0xFFE6E8EA), onSurface = Color(0xFFE6E8EA), surfaceVariant = Color(0xFF232A30), onSurfaceVariant = Color(0xFF8E979E),
-            secondaryContainer = Color(0xFF1F3A3C), onSecondaryContainer = Color(0xFFCDEEF0),
-        )
+fun EbbTheme(theme: ThemeId, content: @Composable () -> Unit) {
+    val bg = Color(theme.bg); val fg = Color(theme.fg); val mu = Color(theme.muted); val ac = Color(theme.accent); val sf = Color(theme.surface)
+    val scheme = if (theme.dark) {
+        darkColorScheme(primary = ac, onPrimary = bg, background = bg, onBackground = fg, surface = sf, onSurface = fg, surfaceVariant = sf,
+            onSurfaceVariant = mu, secondaryContainer = sf, onSecondaryContainer = fg, outline = mu, outlineVariant = sf, surfaceTint = sf)
     } else {
-        lightColorScheme(
-            primary = Color(0xFF2F6F73), onPrimary = Color.White, background = Color(0xFFF6F3EC), surface = Color(0xFFFFFFFF),
-            onBackground = Color(0xFF1B1B1B), onSurface = Color(0xFF1B1B1B), surfaceVariant = Color(0xFFE6E1D6), onSurfaceVariant = Color(0xFF6B675E),
-            secondaryContainer = Color(0xFFCFE6E7), onSecondaryContainer = Color(0xFF0E3437),
-        )
+        lightColorScheme(primary = ac, onPrimary = bg, background = bg, onBackground = fg, surface = sf, onSurface = fg, surfaceVariant = sf,
+            onSurfaceVariant = mu, secondaryContainer = sf, onSecondaryContainer = fg, outline = mu, outlineVariant = sf, surfaceTint = sf)
     }
-    MaterialTheme(colorScheme = scheme) { Surface(color = MaterialTheme.colorScheme.background, content = content) }
+    val view = LocalView.current
+    if (!view.isInEditMode) SideEffect {
+        val window = (view.context as? Activity)?.window ?: return@SideEffect
+        val c = WindowCompat.getInsetsController(window, view)
+        c.isAppearanceLightStatusBars = !theme.dark
+        c.isAppearanceLightNavigationBars = !theme.dark
+    }
+    MaterialTheme(colorScheme = scheme, typography = monoTypography()) { Surface(color = bg, content = content) }
 }
 
 @Composable
@@ -37,18 +56,18 @@ fun Caption(text: String, modifier: Modifier = Modifier) =
 
 @Composable
 fun Label(text: String, modifier: Modifier = Modifier) =
-    Text(text.uppercase(), modifier.padding(top = 20.dp, bottom = 6.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(text.lowercase(), modifier.padding(top = 20.dp, bottom = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
 fun Bar(fraction: Double, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+    Box(modifier.fillMaxWidth().height(2.dp).background(MaterialTheme.colorScheme.surfaceVariant)) {
         Box(Modifier.fillMaxWidth(fraction.coerceIn(0.0, 1.0).toFloat()).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
     }
 }
 
 @Composable
 fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) =
-    Text(text, modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 10.dp),
+    Text(text, modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 10.dp),
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
 
 @Composable

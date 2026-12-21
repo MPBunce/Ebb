@@ -13,7 +13,7 @@ import java.time.LocalDate
 
 data class AppInfo(val label: String, val pkg: String)
 
-enum class Screen { Home, Apps, Habits, Todo, Settings }
+enum class Screen { Home, Launcher, Settings }
 
 class EbbViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("ebb", Context.MODE_PRIVATE)
@@ -22,6 +22,12 @@ class EbbViewModel(app: Application) : AndroidViewModel(app) {
     /** Bumped on every change so screens reading it redraw (habits are mutable objects). */
     var rev by mutableStateOf(0); private set
     var screen by mutableStateOf(Screen.Home)
+    /** Bumped when Home is pressed so the pager returns to the apps page. */
+    var homeTick by mutableStateOf(0); private set
+    var theme by mutableStateOf(ThemeId.from(prefs.getString("theme", null)))
+
+    fun goHome() { screen = Screen.Home; homeTick++ }
+    fun saveTheme(t: ThemeId) { theme = t; prefs.edit().putString("theme", t.name).apply() }
 
     var habits: List<Habit> = Habit.listFromJson(prefs.getString("habits", "") ?: "")
     var todos: List<TodoItem> = Todos.fromJson(prefs.getString("todos", "") ?: "")

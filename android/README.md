@@ -9,15 +9,17 @@ Package `com.mpbunce.ebb`, minSdk 26. State is kept in SharedPreferences on the 
 
 ## Ported
 
-- **Launcher**: registers for the `HOME` intent. Settings has a button to pick Ebb as the default home app. Pressing Home returns to the main page.
-- **Home**: large clock and date, your pinned apps as plain text, progress for today / week / month / year, life progress, today's habits and to-dos, and time given back.
-- **All apps**: search and open any installed app. Long-press to pin to Home or add a mindful pause.
-- **Mindful pause**: a 5-second breathing screen before chosen apps. "Let it go" counts a typical visit (by app, else your setting) as time given back. It is an estimate, as on iOS.
-- **Habits**: daily, weekdays, weekends, or N times a week; counted habits (8 glasses); streaks that ignore days off; forgive one miss a week; two planned days off a month; "never miss twice" nudge; best streak, 30-day count and month rate; habit cue ("After I…").
-- **To-do**: add, check off, delete. Finished items clear at midnight.
-- **Life progress**: from a birthday and CDC 2023 US averages, with "extra time" past the average.
-- Midnight (dark) and Paper (light) colours follow the system theme.
-- 21 unit tests (habit rules, to-dos, progress, time saved).
+- **A real launcher**: registers for the `HOME` intent. Settings has a button to pick Ebb as the default home app. Pressing Home returns to the apps page.
+- **Three pages**, swipe or tap the status line (`time  [apps]  today`):
+  - **apps** (home): only your pinned apps as plain lowercase text at the thumb, plus a `› search apps` prompt. Swipe up or tap the prompt for the launcher.
+  - **time** (left): the clock, the year as 52 weekly dots, life progress, time given back.
+  - **today** (right): habits (`[x]`, a week of blocks, streak) and to-dos. Tap to check, hold a habit for details or a to-do to delete it, add from the bottom.
+- **Launcher**: type to filter every installed app. Prefix matches rank first, then word starts, then anywhere, then letters in order. The top match is highlighted and Enter opens it. Long-press an app to pin it or add a mindful pause.
+- **Mindful pause**: a 5-second breathing screen before chosen apps. "Let it go" counts a typical visit as time given back (an estimate).
+- **Habits**: daily, weekdays, weekends or N times a week; counted habits; streaks that ignore days off; forgive one miss a week; planned days off; "never miss twice"; best streak, 30-day count and month rate.
+- **To-do**: finished items clear at midnight.
+- **Themes** (Settings), in the style of Omarchy: Tokyo Night (default), Gruvbox, Catppuccin, Nord, Rosé Pine, and a light Paper. Monospace type throughout.
+- 27 unit tests (habit rules, to-dos, progress, time saved, app search ranking, theme palettes).
 
 ## Not ported
 

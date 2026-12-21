@@ -160,3 +160,39 @@ class ProgressTests {
         assertEquals("45 min", TimeSaved.text(45)); assertEquals("1.5 hours", TimeSaved.text(90))
     }
 }
+
+class LauncherTests {
+    private val apps = listOf("Maps", "Gmail", "Camera", "Messages", "Google Maps", "Music", "Notes")
+
+    @Test fun startsWithComesFirst() {
+        assertEquals(listOf("Maps", "Messages", "Music", "Google Maps", "Gmail", "Camera"), AppSearch.rank(apps, "m") { it })
+    }
+
+    @Test fun wordStartsBeforeLooseMatches() {
+        assertEquals(listOf("Maps", "Google Maps"), AppSearch.rank(apps, "maps") { it })
+    }
+
+    @Test fun lettersInOrderStillMatch() {
+        assertEquals("Messages", AppSearch.rank(apps, "msg") { it }.first())
+        assertTrue(AppSearch.rank(apps, "zzz") { it }.isEmpty())
+    }
+
+    @Test fun emptyQueryKeepsEverything() {
+        assertEquals(apps, AppSearch.rank(apps, "  ") { it })
+    }
+
+    @Test fun weeklyDotsStayInRange() {
+        assertEquals(1, weekOfYear(LocalDate.of(2026, 1, 1)))
+        assertEquals(51, weekOfYear(LocalDate.of(2026, 12, 20)))
+        assertEquals(52, weekOfYear(LocalDate.of(2026, 12, 31)))
+    }
+
+    @Test fun everyThemeHasReadableText() {
+        ThemeId.values().forEach { t ->
+            fun lum(c: Long): Double = listOf(16, 8, 0).map { ((c shr it) and 0xFF) / 255.0 }.let { 0.2126 * it[0] + 0.7152 * it[1] + 0.0722 * it[2] }
+            assertTrue(t.label, Math.abs(lum(t.fg) - lum(t.bg)) > 0.5)
+            assertEquals(t.label, t.dark, lum(t.bg) < 0.5)
+        }
+        assertEquals(ThemeId.TokyoNight, ThemeId.from("nope"))
+    }
+}
