@@ -59,17 +59,17 @@ import java.util.Locale
 private fun clockText(now: LocalDateTime, h24: Boolean): String =
     now.format(DateTimeFormatter.ofPattern(if (h24) "HH:mm" else "h:mm a", Locale.getDefault())).lowercase()
 
-private val pageNames = listOf("time", "apps", "today")
+private val pageNames = listOf("apps", "today", "time")
 
-/** Three pages: time on the left, your apps in the middle (home), habits and to-dos on the right. */
+/** Three pages, swiping right to left: your apps (home, where it opens), habits and to-dos, then time. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(vm: EbbViewModel) {
     val rev = vm.rev
-    val pager = rememberPagerState(initialPage = 1)
+    val pager = rememberPagerState(initialPage = 0)
     val scope = rememberCoroutineScope()
-    LaunchedEffect(vm.homeTick) { if (vm.homeTick > 0) pager.animateScrollToPage(1) }
-    BackHandler(enabled = pager.currentPage != 1) { scope.launch { pager.animateScrollToPage(1) } }
+    LaunchedEffect(vm.homeTick) { if (vm.homeTick > 0) pager.animateScrollToPage(0) }
+    BackHandler(enabled = pager.currentPage != 0) { scope.launch { pager.animateScrollToPage(0) } }
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) { while (true) { now = LocalDateTime.now(); delay(10_000) } }
 
@@ -77,16 +77,16 @@ fun HomeScreen(vm: EbbViewModel) {
         StatusLine(pager.currentPage, now, vm.clock24, Modifier.padding(horizontal = 20.dp)) { p -> scope.launch { pager.animateScrollToPage(p) } }
         HorizontalPager(pageCount = 3, state = pager, modifier = Modifier.weight(1f)) { page ->
             when (page) {
-                0 -> TimePage(vm, now)
-                1 -> AppsPage(vm, now.toLocalDate())
-                else -> TodayPage(vm, now.toLocalDate())
+                0 -> AppsPage(vm, now.toLocalDate())
+                1 -> TodayPage(vm, now.toLocalDate())
+                else -> TimePage(vm, now)
             }
         }
     }
     if (rev < 0) Text("")
 }
 
-/** `time  [apps]  today` and the clock, like a bar at the top of a tiling desktop. */
+/** `[apps]  today  time` and the clock, like a bar at the top of a tiling desktop. */
 @Composable
 private fun StatusLine(page: Int, now: LocalDateTime, h24: Boolean, modifier: Modifier, go: (Int) -> Unit) {
     val mu = MaterialTheme.colorScheme.onSurfaceVariant
