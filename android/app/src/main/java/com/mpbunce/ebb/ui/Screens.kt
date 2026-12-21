@@ -170,6 +170,8 @@ fun SettingsScreen(vm: EbbViewModel) {
             if (date.isBefore(LocalDate.now())) vm.saveBirth(date)
         }, start.year, start.monthValue - 1, start.dayOfMonth).apply { datePicker.maxDate = System.currentTimeMillis() }.show()
     }
+    var addingHabit by remember { mutableStateOf(false) }
+    if (addingHabit) HabitDialog(null, { addingHabit = false }) { vm.addHabit(it); addingHabit = false }
     Page("settings", vm) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Label("theme")
@@ -181,6 +183,10 @@ fun SettingsScreen(vm: EbbViewModel) {
             Label("home screen")
             Text("make ebb your home screen so it opens whenever you press home.", style = MaterialTheme.typography.bodyMedium)
             TextAction("choose default home app", { ctx.startActivity(Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, Modifier.offset(x = (-8).dp))
+
+            Label("habits")
+            Text(if (vm.habits.isEmpty()) "none yet." else "${vm.habits.size} habit(s). hold one on the today page to edit or remove it.", style = MaterialTheme.typography.bodyMedium)
+            TextAction("+ add a habit", { addingHabit = true }, Modifier.offset(x = (-8).dp))
 
             Label("life progress")
             Row(verticalAlignment = Alignment.CenterVertically) {

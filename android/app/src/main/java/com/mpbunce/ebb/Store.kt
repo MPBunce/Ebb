@@ -29,7 +29,7 @@ class EbbViewModel(app: Application) : AndroidViewModel(app) {
     var clock24 by mutableStateOf(prefs.getBoolean("clock24", android.text.format.DateFormat.is24HourFormat(app)))
     fun saveClock24(on: Boolean) { clock24 = on; prefs.edit().putBoolean("clock24", on).apply() }
 
-    fun goHome() { screen = Screen.Home; homeTick++ }
+    fun goHome() { screen = Screen.Home; pickingPin = false; homeTick++ }
     fun saveTheme(t: ThemeId) { theme = t; prefs.edit().putString("theme", t.name).apply() }
 
     var habits: List<Habit> = Habit.listFromJson(prefs.getString("habits", "") ?: "")
@@ -45,6 +45,8 @@ class EbbViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The app waiting at a mindful pause, if any. */
     var pausing by mutableStateOf<AppInfo?>(null)
+    /** The launcher is open to pin apps rather than to open them. */
+    var pickingPin by mutableStateOf(false)
 
     init { loadApps() }
 

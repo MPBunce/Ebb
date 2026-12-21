@@ -128,7 +128,7 @@ private fun AppsPage(vm: EbbViewModel, today: LocalDate) {
                         val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) break
                         val d = change.positionChange(); dx += d.x; dy += d.y
-                        if (!fired && dy < -140f && Math.abs(dy) > 2 * Math.abs(dx)) { fired = true; vm.screen = Screen.Launcher }
+                        if (!fired && dy < -140f && Math.abs(dy) > 2 * Math.abs(dx)) { fired = true; vm.pickingPin = false; vm.screen = Screen.Launcher }
                     }
                 }
             },
@@ -142,9 +142,10 @@ private fun AppsPage(vm: EbbViewModel, today: LocalDate) {
                 pinned.forEach { a ->
                     Text(a.label.lowercase(), Modifier.fillMaxWidth().combinedClickable(onClick = { vm.launch(a) }, onLongClick = { arranging = a.pkg }).padding(vertical = 7.dp), fontSize = 24.sp, fontWeight = FontWeight.Light)
                 }
+                Text("+ pin an app", Modifier.clip(RoundedCornerShape(6.dp)).clickable { vm.pickingPin = true; vm.screen = Screen.Launcher }.padding(vertical = 10.dp, horizontal = 2.dp), color = mu, fontSize = 14.sp)
             }
         }
-        Prompt("search apps", Modifier.padding(top = 14.dp)) { vm.screen = Screen.Launcher }
+        Prompt("search apps", Modifier.padding(top = 14.dp)) { vm.pickingPin = false; vm.screen = Screen.Launcher }
         arranging?.let { pkg ->
             val a = vm.app(pkg); val idx = vm.pinned.indexOf(pkg)
             if (a == null || idx < 0) arranging = null
@@ -226,7 +227,6 @@ private fun TimePage(vm: EbbViewModel, now: LocalDateTime) {
 private fun TodayPage(vm: EbbViewModel, today: LocalDate) {
     val mu = MaterialTheme.colorScheme.onSurfaceVariant
     val ac = MaterialTheme.colorScheme.primary
-    var adding by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<Habit?>(null) }
     var editing by remember { mutableStateOf<Habit?>(null) }
     var editTodo by remember { mutableStateOf<TodoItem?>(null) }
@@ -237,7 +237,7 @@ private fun TodayPage(vm: EbbViewModel, today: LocalDate) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Text("habits", Modifier.padding(top = 18.dp, bottom = 4.dp), color = mu, fontSize = 12.sp)
             val habits = vm.activeHabits()
-            if (habits.isEmpty()) Text("none yet.", color = mu, fontSize = 14.sp, modifier = Modifier.padding(vertical = 6.dp))
+            if (habits.isEmpty()) Text("none yet. add one in settings.", color = mu, fontSize = 14.sp, modifier = Modifier.padding(vertical = 6.dp))
             habits.forEach { h ->
                 val due = h.isExpected(today)
                 Row(Modifier.fillMaxWidth().combinedClickable(onClick = { vm.tapHabit(h) }, onLongClick = { detail = h }).padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -266,10 +266,8 @@ private fun TodayPage(vm: EbbViewModel, today: LocalDate) {
             OutlinedTextField(text, { text = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text("+ add a to-do") },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, capitalization = KeyboardCapitalization.Sentences),
                 keyboardActions = KeyboardActions(onDone = { vm.addTodo(text); text = "" }), textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp))
-            Text("+ habit", Modifier.clip(RoundedCornerShape(6.dp)).clickable { adding = true }.padding(horizontal = 10.dp, vertical = 12.dp), color = mu, fontSize = 14.sp)
         }
     }
-    if (adding) HabitDialog(null, { adding = false }) { vm.addHabit(it); adding = false }
     editing?.let { h -> HabitDialog(h, { editing = null }) { vm.habitsChanged(); editing = null } }
     detail?.let { h -> HabitDetailDialog(vm, h, today, onEdit = { editing = h; detail = null }) { detail = null } }
     editTodo?.let { t ->
@@ -297,7 +295,8 @@ fun LauncherScreen(vm: EbbViewModel) {
     val mu = MaterialTheme.colorScheme.onSurfaceVariant
     BackHandler { vm.goHome() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    fun open(a: AppInfo) { vm.screen = Screen.Home; vm.launch(a) }
+    // In pin mode a tap pins or unpins and the list stays open, so several apps can be added in one go.
+    fun open(a: AppInfo) { if (vm.pickingPin) vm.togglePinned(a.pkg) else { vm.screen = Screen.Home; vm.launch(a) } }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
         OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().focusRequester(focus).onPreviewKeyEvent { e ->
@@ -308,7 +307,7 @@ fun LauncherScreen(vm: EbbViewModel) {
                     true
                 } else false
             }, singleLine = true,
-            leadingIcon = { Text("›", color = MaterialTheme.colorScheme.primary) }, placeholder = { Text("search apps") },
+            leadingIcon = { Text("›", color = MaterialTheme.colorScheme.primary) }, placeholder = { Text(if (vm.pickingPin) "search apps to pin" else "search apps") },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, capitalization = KeyboardCapitalization.None, autoCorrect = false),
             keyboardActions = KeyboardActions(onGo = { results.firstOrNull()?.let(::open) }))
         LazyColumn(Modifier.weight(1f).padding(top = 8.dp)) {
@@ -324,7 +323,7 @@ fun LauncherScreen(vm: EbbViewModel) {
             }
             if (results.isEmpty()) item { Text("no match.", Modifier.padding(10.dp), color = mu, fontSize = 14.sp) }
         }
-        Text("enter open · hold for options", Modifier.fillMaxWidth().padding(top = 6.dp), color = mu, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(if (vm.pickingPin) "tap to pin or unpin · back when done" else "enter open · hold for options", Modifier.fillMaxWidth().padding(top = 6.dp), color = mu, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
     menu?.let { a ->
         androidx.compose.material3.AlertDialog(onDismissRequest = { menu = null }, confirmButton = {}, title = { Text(a.label.lowercase()) }, text = {
