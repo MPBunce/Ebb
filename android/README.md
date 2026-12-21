@@ -12,8 +12,8 @@ Package `com.mpbunce.ebb`, minSdk 26. State is kept in SharedPreferences on the 
 - **A real launcher**: registers for the `HOME` intent. Settings has a button to pick Ebb as the default home app. Pressing Home returns to the apps page.
 - **Three pages**, swipe or tap the status line (`[apps]  today  time`):
   - **apps** (home, the first page and where it opens): only your pinned apps as plain lowercase text at the thumb, plus a `› search apps` prompt. Swipe up or tap the prompt for the launcher.
+  - **today** (second page): habits (`[x]`, a week of blocks, streak) and to-dos. Tap to check, hold a habit for details or a to-do to edit or delete it, add a to-do from the bottom (habits are added in Settings).
   - **time** (last page): the clock, the year as 52 weekly dots, life progress, time given back.
-  - **today** (right): habits (`[x]`, a week of blocks, streak) and to-dos. Tap to check, hold a habit for details or a to-do to delete it, add from the bottom.
 - **Launcher**: type to filter every installed app. Prefix matches rank first, then word starts, then anywhere, then letters in order. The top match is highlighted and Enter opens it. Long-press an app to pin it or add a mindful pause.
 - **Mindful pause**: a 5-second breathing screen before chosen apps. "Let it go" counts a typical visit as time given back (an estimate).
 - **Habits**: editable (name, cue, times a day, every day, chosen days or N times a week); daily, weekdays, weekends or N times a week; counted habits; streaks that ignore days off; forgive one miss a week; planned days off; "never miss twice"; best streak, 30-day count and month rate.
