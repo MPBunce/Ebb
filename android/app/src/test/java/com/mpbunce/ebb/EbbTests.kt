@@ -187,10 +187,16 @@ class LauncherTests {
         assertEquals(52, weekOfYear(LocalDate.of(2026, 12, 31)))
     }
 
-    @Test fun everyThemeHasReadableText() {
+    private fun lin(c: Long): Double { val v = c / 255.0; return if (v <= 0.03928) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4) }
+    private fun lum(c: Long) = 0.2126 * lin((c shr 16) and 0xFF) + 0.7152 * lin((c shr 8) and 0xFF) + 0.0722 * lin(c and 0xFF)
+    private fun contrast(a: Long, b: Long): Double { val x = lum(a); val y = lum(b); return (maxOf(x, y) + 0.05) / (minOf(x, y) + 0.05) }
+
+    @Test fun everyThemeIsReadable() {
         ThemeId.values().forEach { t ->
-            fun lum(c: Long): Double = listOf(16, 8, 0).map { ((c shr it) and 0xFF) / 255.0 }.let { 0.2126 * it[0] + 0.7152 * it[1] + 0.0722 * it[2] }
-            assertTrue(t.label, Math.abs(lum(t.fg) - lum(t.bg)) > 0.5)
+            assertTrue("${t.label} text", contrast(t.fg, t.bg) >= 7.0)
+            assertTrue("${t.label} muted", contrast(t.muted, t.bg) >= 4.5)
+            assertTrue("${t.label} muted on surface", contrast(t.muted, t.surface) >= 3.9)
+            assertTrue("${t.label} accent", contrast(t.accent, t.bg) >= 4.5)
             assertEquals(t.label, t.dark, lum(t.bg) < 0.5)
         }
         assertEquals(ThemeId.TokyoNight, ThemeId.from("nope"))
@@ -211,5 +217,19 @@ class HabitEditTests {
         h.schedule = Schedule.Weekly(2)
         assertEquals(2, h.streak(d(16)))
         assertEquals("2 weeks", h.streakText(d(16)))
+    }
+}
+
+class StreakRuleTests {
+    @Test fun aDoneDayOffScheduleStillCounts() {
+        // Weekdays only; done Fri the 9th and (a bonus) Sun the 11th.
+        val h = Habit(name = "Run", schedule = Schedule.weekdays); listOf(8, 9, 11).forEach { h.toggle(d(it)) }
+        assertEquals(3, h.streak(d(11)))
+        assertEquals(3, h.longestStreak(d(11)))
+    }
+
+    @Test fun anUndoneDayOffDoesNotBreakIt() {
+        val h = Habit(name = "Run", schedule = Schedule.weekdays); listOf(8, 9).forEach { h.toggle(d(it)) }
+        assertEquals(2, h.streak(d(11))) // Sunday, not due, not done
     }
 }

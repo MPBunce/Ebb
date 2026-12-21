@@ -163,12 +163,12 @@ private fun KeyValue(k: String, v: String) = Row(Modifier.fillMaxWidth().padding
 fun SettingsScreen(vm: EbbViewModel) {
     val rev = vm.rev
     val ctx = LocalContext.current
-    var y by remember { mutableStateOf(vm.birth?.year?.toString() ?: "") }
-    var m by remember { mutableStateOf(vm.birth?.monthValue?.toString() ?: "") }
-    var d by remember { mutableStateOf(vm.birth?.dayOfMonth?.toString() ?: "") }
-    fun save() {
-        val date = runCatching { LocalDate.of(y.toInt(), m.toInt(), d.toInt()) }.getOrNull()
-        if (date != null && date.isBefore(LocalDate.now()) && date.year > 1900) vm.saveBirth(date)
+    fun pickBirthday() {
+        val start = vm.birth ?: LocalDate.of(1990, 1, 1)
+        android.app.DatePickerDialog(ctx, { _, y, m, d ->
+            val date = LocalDate.of(y, m + 1, d)
+            if (date.isBefore(LocalDate.now())) vm.saveBirth(date)
+        }, start.year, start.monthValue - 1, start.dayOfMonth).apply { datePicker.maxDate = System.currentTimeMillis() }.show()
     }
     Page("settings", vm) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -183,11 +183,10 @@ fun SettingsScreen(vm: EbbViewModel) {
             TextAction("choose default home app", { ctx.startActivity(Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, Modifier.offset(x = (-8).dp))
 
             Label("life progress")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val kb = KeyboardOptions(keyboardType = KeyboardType.Number)
-                OutlinedTextField(y, { y = it.filter(Char::isDigit).take(4); save() }, Modifier.weight(1.4f), label = { Text("year") }, singleLine = true, keyboardOptions = kb)
-                OutlinedTextField(m, { m = it.filter(Char::isDigit).take(2); save() }, Modifier.weight(1f), label = { Text("month") }, singleLine = true, keyboardOptions = kb)
-                OutlinedTextField(d, { d = it.filter(Char::isDigit).take(2); save() }, Modifier.weight(1f), label = { Text("day") }, singleLine = true, keyboardOptions = kb)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(vm.birth?.toString() ?: "not set", Modifier.weight(1f), color = if (vm.birth == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                TextAction(if (vm.birth == null) "set birthday" else "change", { pickBirthday() })
+                if (vm.birth != null) TextAction("clear", { vm.saveBirth(null) })
             }
             Spacer(Modifier.height(8.dp))
             Sex.values().toList().chunked(2).forEach { row -> Chips(row, vm.sex, { it.label.lowercase() }, { vm.saveSex(it) }) }

@@ -6,7 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -29,7 +31,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -104,16 +109,22 @@ private fun StatusLine(page: Int, now: LocalDateTime, h24: Boolean, modifier: Mo
 @Composable
 private fun AppsPage(vm: EbbViewModel, today: LocalDate) {
     val mu = MaterialTheme.colorScheme.onSurfaceVariant
-    var drag by remember { mutableStateOf(0f) }
     Column(
         Modifier.fillMaxSize().padding(horizontal = 20.dp)
-            // Swipe up for the launcher.
+            // Hold anywhere on the page for settings.
+            .pointerInput(Unit) { detectTapGestures(onLongPress = { vm.screen = Screen.Settings }) }
+            // Swipe up for the launcher. Watches the drag without taking it, so the pinned list can still scroll.
             .pointerInput(Unit) {
-                detectVerticalDragGestures(
-                    onDragStart = { drag = 0f },
-                    onVerticalDrag = { _, dy -> drag += dy },
-                    onDragEnd = { if (drag < -140f) vm.screen = Screen.Launcher },
-                )
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    var dx = 0f; var dy = 0f; var fired = false
+                    while (true) {
+                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        val d = change.positionChange(); dx += d.x; dy += d.y
+                        if (!fired && dy < -140f && Math.abs(dy) > 2 * Math.abs(dx)) { fired = true; vm.screen = Screen.Launcher }
+                    }
+                }
             },
     ) {
         Text(today.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())).lowercase() + "  ·  ${(TimeProgress.year(today) * 100).toInt()}% of ${today.year}",
@@ -128,7 +139,7 @@ private fun AppsPage(vm: EbbViewModel, today: LocalDate) {
             }
         }
         Prompt("search apps", Modifier.padding(top = 14.dp)) { vm.screen = Screen.Launcher }
-        Text("swipe up · all apps", Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp), color = mu, fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text("swipe up: all apps  ·  hold: settings", Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp), color = mu, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
@@ -231,7 +242,7 @@ private fun TodayPage(vm: EbbViewModel, today: LocalDate) {
                         color = if (t.isDone) mu else MaterialTheme.colorScheme.onSurface)
                 }
             }
-            if (todos.isNotEmpty()) Text("tap to check · hold to edit", Modifier.padding(top = 8.dp), color = mu, fontSize = 11.sp)
+            if (todos.isNotEmpty()) Text("tap to check · hold to edit", Modifier.padding(top = 8.dp), color = mu, fontSize = 12.sp)
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(text, { text = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text("+ add a to-do") },
@@ -271,7 +282,14 @@ fun LauncherScreen(vm: EbbViewModel) {
     fun open(a: AppInfo) { vm.screen = Screen.Home; vm.launch(a) }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
-        OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
+        OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().focusRequester(focus).onPreviewKeyEvent { e ->
+                // A hardware Enter key (external keyboard) opens the top match too.
+                val n = e.nativeKeyEvent
+                if (n.keyCode == android.view.KeyEvent.KEYCODE_ENTER) {
+                    if (n.action == android.view.KeyEvent.ACTION_UP) results.firstOrNull()?.let(::open)
+                    true
+                } else false
+            }, singleLine = true,
             leadingIcon = { Text("›", color = MaterialTheme.colorScheme.primary) }, placeholder = { Text("search apps") },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, capitalization = KeyboardCapitalization.None, autoCorrect = false),
             keyboardActions = KeyboardActions(onGo = { results.firstOrNull()?.let(::open) }))
@@ -283,12 +301,12 @@ fun LauncherScreen(vm: EbbViewModel) {
                     Text(if (top) "› " else "  ", color = MaterialTheme.colorScheme.primary, fontSize = 16.sp)
                     Text(a.label.lowercase(), Modifier.weight(1f), fontSize = 16.sp)
                     val tags = listOfNotNull(if (a.pkg in vm.pinned) "pinned" else null, if (a.pkg in vm.mindful) "pause" else null).joinToString(" · ")
-                    if (tags.isNotEmpty()) Text(tags, color = mu, fontSize = 11.sp)
+                    if (tags.isNotEmpty()) Text(tags, color = mu, fontSize = 12.sp)
                 }
             }
             if (results.isEmpty()) item { Text("no match.", Modifier.padding(10.dp), color = mu, fontSize = 14.sp) }
         }
-        Text("enter open · hold for options", Modifier.fillMaxWidth().padding(top = 6.dp), color = mu, fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text("enter open · hold for options", Modifier.fillMaxWidth().padding(top = 6.dp), color = mu, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
     menu?.let { a ->
         androidx.compose.material3.AlertDialog(onDismissRequest = { menu = null }, confirmButton = {}, title = { Text(a.label.lowercase()) }, text = {

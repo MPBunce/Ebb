@@ -4,11 +4,11 @@ import java.time.LocalDate
 
 /** Terminal-style palettes (the ones Omarchy ships, plus a light Paper). Colours are ARGB. */
 enum class ThemeId(val label: String, val dark: Boolean, val bg: Long, val fg: Long, val muted: Long, val accent: Long, val surface: Long) {
-    TokyoNight("Tokyo Night", true, 0xFF1A1B26, 0xFFC0CAF5, 0xFF565F89, 0xFF7AA2F7, 0xFF24283B),
-    Gruvbox("Gruvbox", true, 0xFF282828, 0xFFEBDBB2, 0xFF928374, 0xFFFABD2F, 0xFF3C3836),
-    Catppuccin("Catppuccin", true, 0xFF1E1E2E, 0xFFCDD6F4, 0xFF6C7086, 0xFFCBA6F7, 0xFF313244),
-    Nord("Nord", true, 0xFF2E3440, 0xFFD8DEE9, 0xFF6B7794, 0xFF88C0D0, 0xFF3B4252),
-    RosePine("Rosé Pine", true, 0xFF191724, 0xFFE0DEF4, 0xFF6E6A86, 0xFFEBBCBA, 0xFF26233A),
+    TokyoNight("Tokyo Night", true, 0xFF1A1B26, 0xFFC0CAF5, 0xFF7C86B0, 0xFF7AA2F7, 0xFF24283B),
+    Gruvbox("Gruvbox", true, 0xFF282828, 0xFFEBDBB2, 0xFFA69682, 0xFFFABD2F, 0xFF3C3836),
+    Catppuccin("Catppuccin", true, 0xFF1E1E2E, 0xFFCDD6F4, 0xFF8B91A9, 0xFFCBA6F7, 0xFF313244),
+    Nord("Nord", true, 0xFF2E3440, 0xFFD8DEE9, 0xFF9BA4B9, 0xFF88C0D0, 0xFF3B4252),
+    RosePine("Rosé Pine", true, 0xFF191724, 0xFFE0DEF4, 0xFF84809B, 0xFFEBBCBA, 0xFF26233A),
     Paper("Paper", false, 0xFFF6F3EC, 0xFF1B1B1B, 0xFF6B675E, 0xFF2F6F73, 0xFFE6E1D6);
 
     companion object {

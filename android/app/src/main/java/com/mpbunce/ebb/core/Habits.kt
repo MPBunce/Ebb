@@ -157,7 +157,8 @@ class Habit(
             steps++
             val current = day
             day = day.minusDays(1)
-            if (!isExpected(current)) continue
+            // A day it was done counts even when it wasn't due (a bonus day); a quiet day off doesn't break anything.
+            if (!isExpected(current) && !isDone(current)) continue
             if (isDone(current)) count++
             else if (current == asOf) continue
             else if (allowsSkip && weekId(current) !in skipped) skipped.add(weekId(current))
@@ -198,11 +199,9 @@ class Habit(
         var day = start
         val skipped = HashSet<Int>()
         while (!day.isAfter(asOf)) {
-            if (isExpected(day)) {
-                if (isDone(day)) { run++; best = max(best, run) }
-                else if (day != asOf) {
-                    if (allowsSkip && weekId(day) !in skipped) skipped.add(weekId(day)) else run = 0
-                }
+            if (isDone(day)) { run++; best = max(best, run) }
+            else if (isExpected(day) && day != asOf) {
+                if (allowsSkip && weekId(day) !in skipped) skipped.add(weekId(day)) else run = 0
             }
             day = day.plusDays(1)
         }
