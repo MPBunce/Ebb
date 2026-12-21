@@ -29,7 +29,13 @@ class EbbViewModel(app: Application) : AndroidViewModel(app) {
     var clock24 by mutableStateOf(prefs.getBoolean("clock24", android.text.format.DateFormat.is24HourFormat(app)))
     fun saveClock24(on: Boolean) { clock24 = on; prefs.edit().putBoolean("clock24", on).apply() }
 
-    fun goHome() { screen = Screen.Home; pickingPin = false; homeTick++ }
+    /** How the life bar is counted: the unit, and time left versus time lived. */
+    var lifeUnit by mutableStateOf(LifeUnit.from(prefs.getString("lifeUnit", null)))
+    var lifeRemaining by mutableStateOf(prefs.getBoolean("lifeRemaining", true))
+    fun saveLifeUnit(u: LifeUnit) { lifeUnit = u; prefs.edit().putString("lifeUnit", u.name).apply() }
+    fun saveLifeRemaining(on: Boolean) { lifeRemaining = on; prefs.edit().putBoolean("lifeRemaining", on).apply() }
+
+    fun goHome() { screen = Screen.Home; pickingPin = false; settingsSection = null; homeTick++ }
     fun saveTheme(t: ThemeId) { theme = t; prefs.edit().putString("theme", t.name).apply() }
 
     var habits: List<Habit> = Habit.listFromJson(prefs.getString("habits", "") ?: "")
@@ -47,6 +53,8 @@ class EbbViewModel(app: Application) : AndroidViewModel(app) {
     var pausing by mutableStateOf<AppInfo?>(null)
     /** The launcher is open to pin apps rather than to open them. */
     var pickingPin by mutableStateOf(false)
+    /** Which settings page is open (a section name), or null for the index. */
+    var settingsSection by mutableStateOf<String?>(null)
 
     init { loadApps() }
 

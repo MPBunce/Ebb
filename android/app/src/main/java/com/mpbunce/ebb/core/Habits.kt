@@ -329,6 +329,17 @@ object TimeProgress {
     fun year(d: LocalDate): Double = (d.dayOfYear - 1) / d.lengthOfYear().toDouble()
 }
 
+/** The unit life is counted in on the time page. */
+enum class LifeUnit(val label: String) {
+    Years("years"), Months("months"), Weeks("weeks"), Days("days"), Hours("hours");
+
+    /** Years show one decimal; everything else is a whole number with separators. */
+    fun format(value: Double, locale: java.util.Locale = java.util.Locale.getDefault()): String =
+        if (this == Years) String.format(locale, "%,.1f", value) else String.format(locale, "%,d", Math.round(value))
+
+    companion object { fun from(name: String?): LifeUnit = values().firstOrNull { it.name == name } ?: Years }
+}
+
 /** Life progress from a birthday and average life expectancy (CDC 2023 US averages). */
 class LifeProgress(val birth: LocalDate, val expectancyYears: Double) {
     class Breakdown(val years: Int, val weeks: Int, val days: Int, val isExtraTime: Boolean)
@@ -342,6 +353,18 @@ class LifeProgress(val birth: LocalDate, val expectancyYears: Double) {
     fun isInExtraTime(now: LocalDate) = now.isAfter(end)
 
     fun age(now: LocalDate): Int = ChronoUnit.YEARS.between(birth, now).toInt()
+
+    /** How much time is left (or has been lived) counted in [unit]. Past the average it counts the extra time. */
+    fun amount(unit: LifeUnit, remaining: Boolean, now: LocalDate): Double {
+        val days = if (remaining) Math.abs(ChronoUnit.DAYS.between(now, end)) else max(ChronoUnit.DAYS.between(birth, now), 0)
+        return when (unit) {
+            LifeUnit.Years -> days / 365.2425
+            LifeUnit.Months -> days / 30.436875
+            LifeUnit.Weeks -> days / 7.0
+            LifeUnit.Days -> days.toDouble()
+            LifeUnit.Hours -> days * 24.0
+        }
+    }
 
     /** Time lived so far, or left to go. Once the time left runs out, "remaining" counts the extra time. */
     fun breakdown(remaining: Boolean, now: LocalDate): Breakdown {

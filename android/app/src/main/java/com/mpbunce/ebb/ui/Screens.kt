@@ -2,6 +2,7 @@ package com.mpbunce.ebb.ui
 
 import android.content.Intent
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -22,15 +24,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.mpbunce.ebb.AppInfo
 import com.mpbunce.ebb.EbbViewModel
+import com.mpbunce.ebb.Screen
 import com.mpbunce.ebb.core.*
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 
 @Composable
-private fun Page(title: String, vm: EbbViewModel, content: @Composable ColumnScope.() -> Unit) {
+private fun Page(title: String, vm: EbbViewModel, back: String = "← home", onBack: () -> Unit = { vm.goHome() }, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextAction("← home", { vm.goHome() }, Modifier.offset(x = (-8).dp))
+            TextAction(back, onBack, Modifier.offset(x = (-8).dp))
             Spacer(Modifier.weight(1f))
             Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -159,10 +162,18 @@ private fun KeyValue(k: String, v: String) = Row(Modifier.fillMaxWidth().padding
 
 // ---- Settings ----
 
+private enum class Section(val label: String) {
+    Appearance("appearance"), Home("home screen"), Habits("habits"), Life("life"), Pause("mindful pause")
+}
+
+/** An index of groups; each opens its own small page. */
 @Composable
 fun SettingsScreen(vm: EbbViewModel) {
     val rev = vm.rev
     val ctx = LocalContext.current
+    val section = vm.settingsSection?.let { n -> Section.values().firstOrNull { it.name == n } }
+    var addingHabit by remember { mutableStateOf(false) }
+    BackHandler(enabled = section != null) { vm.settingsSection = null }
     fun pickBirthday() {
         val start = vm.birth ?: LocalDate.of(1990, 1, 1)
         android.app.DatePickerDialog(ctx, { _, y, m, d ->
@@ -170,39 +181,79 @@ fun SettingsScreen(vm: EbbViewModel) {
             if (date.isBefore(LocalDate.now())) vm.saveBirth(date)
         }, start.year, start.monthValue - 1, start.dayOfMonth).apply { datePicker.maxDate = System.currentTimeMillis() }.show()
     }
-    var addingHabit by remember { mutableStateOf(false) }
     if (addingHabit) HabitDialog(null, { addingHabit = false }) { vm.addHabit(it); addingHabit = false }
-    Page("settings", vm) {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
-            Label("theme")
-            ThemeId.values().toList().chunked(2).forEach { row -> Chips(row, vm.theme, { it.label.lowercase() }, { vm.saveTheme(it) }) }
 
-            Label("clock")
-            Chips(listOf(true, false), vm.clock24, { if (it) "24-hour" else "12-hour" }, { vm.saveClock24(it) })
-
-            Label("home screen")
-            Text("make ebb your home screen so it opens whenever you press home.", style = MaterialTheme.typography.bodyMedium)
-            TextAction("choose default home app", { ctx.startActivity(Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, Modifier.offset(x = (-8).dp))
-
-            Label("habits")
-            Text(if (vm.habits.isEmpty()) "none yet." else "${vm.habits.size} habit(s). hold one on the today page to edit or remove it.", style = MaterialTheme.typography.bodyMedium)
-            TextAction("+ add a habit", { addingHabit = true }, Modifier.offset(x = (-8).dp))
-
-            Label("life progress")
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(vm.birth?.toString() ?: "not set", Modifier.weight(1f), color = if (vm.birth == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
-                TextAction(if (vm.birth == null) "set birthday" else "change", { pickBirthday() })
-                if (vm.birth != null) TextAction("clear", { vm.saveBirth(null) })
+    val current = section
+    if (current == null) {
+        Page("settings", vm) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Spacer(Modifier.height(12.dp))
+                Section.values().forEach { sec ->
+                    val summary = when (sec) {
+                        Section.Appearance -> "${vm.theme.label.lowercase()} · ${if (vm.clock24) "24-hour" else "12-hour"}"
+                        Section.Home -> "${vm.pinned.size} pinned"
+                        Section.Habits -> if (vm.habits.isEmpty()) "none yet" else "${vm.habits.size}"
+                        Section.Life -> if (vm.birth == null) "birthday not set" else "birthday set"
+                        Section.Pause -> "${vm.mindful.size} app(s) · ${vm.otherMinutes} min"
+                    }
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { vm.settingsSection = sec.name }.padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(sec.label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        Text(summary, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        Text("  ›", color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                if (rev < 0) Text("")
             }
-            Spacer(Modifier.height(8.dp))
-            Sex.values().toList().chunked(2).forEach { row -> Chips(row, vm.sex, { it.label.lowercase() }, { vm.saveSex(it) }) }
-            Caption("uses us averages (cdc 2023). stays on this phone.", Modifier.padding(top = 6.dp))
-
-            Label("mindful pause")
-            Text("other apps count as ${vm.otherMinutes} minutes a visit when you let them go.", style = MaterialTheme.typography.bodyMedium)
-            Row { TextAction("−", { vm.saveOtherMinutes(vm.otherMinutes - 1) }); TextAction("+", { vm.saveOtherMinutes(vm.otherMinutes + 1) }) }
-            Caption("android doesn't share real usage with apps, so time given back is an estimate. ${vm.mindful.size} app(s) have a pause.")
-            if (rev < 0) Text("")
+        }
+    } else {
+        Page(current.label, vm, back = "← settings", onBack = { vm.settingsSection = null }) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                when (current) {
+                    Section.Appearance -> {
+                        Label("theme")
+                        ThemeId.values().toList().chunked(2).forEach { row -> Chips(row, vm.theme, { it.label.lowercase() }, { vm.saveTheme(it) }) }
+                        Label("clock")
+                        Chips(listOf(true, false), vm.clock24, { if (it) "24-hour" else "12-hour" }, { vm.saveClock24(it) })
+                    }
+                    Section.Home -> {
+                        Label("home screen")
+                        Text("make ebb your home screen so it opens whenever you press home.", style = MaterialTheme.typography.bodyMedium)
+                        TextAction("choose default home app", { ctx.startActivity(Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, Modifier.offset(x = (-8).dp))
+                        Label("pinned apps")
+                        Text("${vm.pinned.size} pinned. hold one on the apps page to move or unpin it.", style = MaterialTheme.typography.bodyMedium)
+                        TextAction("+ pin an app", { vm.pickingPin = true; vm.screen = Screen.Launcher }, Modifier.offset(x = (-8).dp))
+                        Caption("page order: apps, today, time. swipe up for all apps, hold the apps page to come back here.", Modifier.padding(top = 8.dp))
+                    }
+                    Section.Habits -> {
+                        Label("habits")
+                        Text(if (vm.habits.isEmpty()) "none yet." else "${vm.habits.size} habit(s). hold one on the today page to edit or remove it.", style = MaterialTheme.typography.bodyMedium)
+                        TextAction("+ add a habit", { addingHabit = true }, Modifier.offset(x = (-8).dp))
+                    }
+                    Section.Life -> {
+                        Label("birthday")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(vm.birth?.toString() ?: "not set", Modifier.weight(1f), color = if (vm.birth == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                            TextAction(if (vm.birth == null) "set birthday" else "change", { pickBirthday() })
+                            if (vm.birth != null) TextAction("clear", { vm.saveBirth(null) })
+                        }
+                        Label("life expectancy")
+                        Sex.values().toList().chunked(2).forEach { row -> Chips(row, vm.sex, { it.label.lowercase() }, { vm.saveSex(it) }) }
+                        Caption("uses us averages (cdc 2023). stays on this phone.", Modifier.padding(top = 6.dp))
+                        Label("count it in")
+                        LifeUnit.values().toList().chunked(3).forEach { row -> Chips(row, vm.lifeUnit, { it.label }, { vm.saveLifeUnit(it) }) }
+                        Spacer(Modifier.height(4.dp))
+                        Chips(listOf(true, false), vm.lifeRemaining, { if (it) "time left" else "time lived" }, { vm.saveLifeRemaining(it) })
+                        Caption("also changeable right on the time page.", Modifier.padding(top = 6.dp))
+                    }
+                    Section.Pause -> {
+                        Label("mindful pause")
+                        Text("other apps count as ${vm.otherMinutes} minutes a visit when you let them go.", style = MaterialTheme.typography.bodyMedium)
+                        Row { TextAction("−", { vm.saveOtherMinutes(vm.otherMinutes - 1) }); TextAction("+", { vm.saveOtherMinutes(vm.otherMinutes + 1) }) }
+                        Caption("android doesn't share real usage with apps, so time given back is an estimate. ${vm.mindful.size} app(s) have a pause.")
+                    }
+                }
+                if (rev < 0) Text("")
+            }
         }
     }
 }

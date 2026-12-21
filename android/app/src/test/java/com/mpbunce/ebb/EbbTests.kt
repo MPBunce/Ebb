@@ -246,3 +246,34 @@ class PinnedOrderTests {
         assertEquals(l, movePinned(l, "zzz", 1))
     }
 }
+
+class LifeBreakdownTests {
+    private val born = java.time.LocalDate.of(1990, 1, 1)
+    private val life = LifeProgress(born, 80.0)
+    private val now = java.time.LocalDate.of(2026, 1, 1)
+
+    @Test fun unitsAreConsistentWithEachOther() {
+        val days = life.amount(LifeUnit.Days, true, now)
+        assertEquals(days * 24, life.amount(LifeUnit.Hours, true, now), 0.001)
+        assertEquals(days / 7, life.amount(LifeUnit.Weeks, true, now), 0.001)
+        assertEquals(days / 365.2425, life.amount(LifeUnit.Years, true, now), 0.001)
+    }
+
+    @Test fun livedPlusLeftIsTheWholeLife() {
+        val total = life.amount(LifeUnit.Days, false, now) + life.amount(LifeUnit.Days, true, now)
+        assertEquals((80.0 * 365.2425).toLong().toDouble(), total, 1.0)
+    }
+
+    @Test fun pastTheAverageCountsExtraTime() {
+        val old = java.time.LocalDate.of(2080, 1, 1)
+        assertTrue(life.isInExtraTime(old))
+        assertTrue(life.amount(LifeUnit.Years, true, old) > 0.0)
+    }
+
+    @Test fun formatsForReading() {
+        assertEquals("38.9", LifeUnit.Years.format(38.94, java.util.Locale.US))
+        assertEquals("14,230", LifeUnit.Days.format(14229.6, java.util.Locale.US))
+        assertEquals(LifeUnit.Years, LifeUnit.from("nope"))
+        assertEquals(LifeUnit.Hours, LifeUnit.from("Hours"))
+    }
+}

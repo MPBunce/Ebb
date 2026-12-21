@@ -137,12 +137,11 @@ private fun AppsPage(vm: EbbViewModel, today: LocalDate) {
             Modifier.padding(top = 14.dp), color = mu, fontSize = 12.sp)
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
             val pinned = vm.pinned.mapNotNull { vm.app(it) }
-            if (pinned.isEmpty()) Text("no pinned apps yet.\nopen the launcher, long-press an app, pin it.", color = mu, fontSize = 13.sp, lineHeight = 20.sp)
+            if (pinned.isEmpty()) Text("no pinned apps yet.\nadd some in settings › home screen.", color = mu, fontSize = 13.sp, lineHeight = 20.sp)
             Column(Modifier.verticalScroll(rememberScrollState(), reverseScrolling = true)) {
                 pinned.forEach { a ->
                     Text(a.label.lowercase(), Modifier.fillMaxWidth().combinedClickable(onClick = { vm.launch(a) }, onLongClick = { arranging = a.pkg }).padding(vertical = 7.dp), fontSize = 24.sp, fontWeight = FontWeight.Light)
                 }
-                Text("+ pin an app", Modifier.clip(RoundedCornerShape(6.dp)).clickable { vm.pickingPin = true; vm.screen = Screen.Launcher }.padding(vertical = 10.dp, horizontal = 2.dp), color = mu, fontSize = 14.sp)
             }
         }
         Prompt("search apps", Modifier.padding(top = 14.dp)) { vm.pickingPin = false; vm.screen = Screen.Launcher }
@@ -209,11 +208,22 @@ private fun TimePage(vm: EbbViewModel, now: LocalDateTime) {
         Spacer(Modifier.height(8.dp))
         if (life != null) {
             Bar(life.fraction(today))
-            val left = life.breakdown(true, today)
-            Text(if (left.isExtraTime) "extra time · ${left.years} years past the average" else "${left.years} years · ${left.weeks} weeks left",
-                Modifier.padding(top = 8.dp), color = mu, fontSize = 12.sp)
+            val unit = vm.lifeUnit
+            val remaining = vm.lifeRemaining
+            val amount = unit.format(life.amount(unit, remaining, today))
+            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.Bottom) {
+                Text(amount, fontSize = 26.sp, fontWeight = FontWeight.Light)
+                Text(" ${unit.label} " + when {
+                    remaining && life.isInExtraTime(today) -> "past the average"
+                    remaining -> "left"
+                    else -> "lived"
+                }, Modifier.padding(bottom = 4.dp), color = mu, fontSize = 12.sp)
+            }
+            Spacer(Modifier.height(4.dp))
+            TextChoice(LifeUnit.values().toList(), unit, { it.label }, { vm.saveLifeUnit(it) })
+            TextChoice(listOf(true, false), remaining, { if (it) "left" else "lived" }, { vm.saveLifeRemaining(it) })
         } else {
-            TextAction("set your birthday", { vm.screen = Screen.Settings }, Modifier.offset(x = (-8).dp))
+            TextAction("set your birthday", { vm.settingsSection = "Life"; vm.screen = Screen.Settings }, Modifier.offset(x = (-8).dp))
         }
         if (vm.savedMinutes > 0) Text("${TimeSaved.text(vm.savedMinutes)} given back · let go of ${vm.resisted}", Modifier.padding(top = 22.dp), color = mu, fontSize = 12.sp)
         Row(Modifier.padding(top = 20.dp, bottom = 12.dp)) { TextAction("settings", { vm.screen = Screen.Settings }, Modifier.offset(x = (-8).dp)) }
@@ -293,7 +303,8 @@ fun LauncherScreen(vm: EbbViewModel) {
     val results = remember(q, vm.apps) { AppSearch.rank(vm.apps, q) { it.label } }
     val focus = remember { FocusRequester() }
     val mu = MaterialTheme.colorScheme.onSurfaceVariant
-    BackHandler { vm.goHome() }
+    // Pinning is started from Settings, so back goes there; otherwise back goes home.
+    BackHandler { if (vm.pickingPin) { vm.pickingPin = false; vm.screen = Screen.Settings } else vm.goHome() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     // In pin mode a tap pins or unpins and the list stays open, so several apps can be added in one go.
     fun open(a: AppInfo) { if (vm.pickingPin) vm.togglePinned(a.pkg) else { vm.screen = Screen.Home; vm.launch(a) } }

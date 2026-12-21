@@ -14,7 +14,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.mpbunce.ebb.core.ThemeId
 
@@ -75,5 +77,18 @@ fun <T> Chips(options: List<T>, selected: T?, label: (T) -> String, onSelect: (T
     @OptIn(ExperimentalMaterial3Api::class)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { o -> FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(label(o)) }) }
+    }
+}
+
+/** A row of plain-text choices, the selected one in accent and brackets, like the status line. */
+@Composable
+fun <T> TextChoice(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.offset(x = (-8).dp), verticalAlignment = Alignment.CenterVertically) {
+        options.forEach { o ->
+            val on = o == selected
+            Text(if (on) "[" + label(o) + "]" else label(o),
+                Modifier.clip(RoundedCornerShape(6.dp)).clickable { onSelect(o) }.padding(horizontal = 8.dp, vertical = 6.dp),
+                color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        }
     }
 }
