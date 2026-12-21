@@ -93,9 +93,12 @@ private fun StatusLine(page: Int, now: LocalDateTime, h24: Boolean, modifier: Mo
     val ac = MaterialTheme.colorScheme.primary
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            pageNames.forEachIndexed { i, n ->
-                Text(if (i == page) "[$n]" else n, Modifier.clip(RoundedCornerShape(4.dp)).clickable { go(i) }.padding(end = 14.dp, top = 4.dp, bottom = 4.dp),
-                    color = if (i == page) ac else mu, fontSize = 13.sp)
+            // Equal padding both sides of each tab, so the tap highlight is even; the row is shifted back so the text still lines up with the margin.
+            Row(Modifier.offset(x = (-8).dp)) {
+                pageNames.forEachIndexed { i, n ->
+                    Text(if (i == page) "[$n]" else n, Modifier.clip(RoundedCornerShape(6.dp)).clickable { go(i) }.padding(horizontal = 8.dp, vertical = 5.dp),
+                        color = if (i == page) ac else mu, fontSize = 13.sp)
+                }
             }
             Spacer(Modifier.weight(1f))
             Text(clockText(now, h24), color = mu, fontSize = 13.sp)
