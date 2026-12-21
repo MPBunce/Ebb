@@ -17,6 +17,14 @@ enum class ThemeId(val label: String, val dark: Boolean, val bg: Long, val fg: L
 }
 
 /** Finds apps as you type: names that start with it, then words that do, then anywhere, then loose letters in order. */
+/** Moves one pinned app up (-1) or down (+1), staying inside the list. */
+fun movePinned(list: List<String>, pkg: String, delta: Int): List<String> {
+    val i = list.indexOf(pkg)
+    val j = i + delta
+    if (i < 0 || j !in list.indices) return list
+    return list.toMutableList().also { it[i] = it[j]; it[j] = pkg }
+}
+
 object AppSearch {
     fun <T> rank(items: List<T>, query: String, label: (T) -> String): List<T> {
         val q = query.trim().lowercase()

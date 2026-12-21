@@ -109,9 +109,12 @@ private fun StatusLine(page: Int, now: LocalDateTime, h24: Boolean, modifier: Mo
 
 // ---- Apps (home) ----
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AppsPage(vm: EbbViewModel, today: LocalDate) {
     val mu = MaterialTheme.colorScheme.onSurfaceVariant
+    var arranging by remember { mutableStateOf<String?>(null) }
+    @Suppress("UNUSED_VARIABLE") val rev = vm.rev // redraw when the pinned list changes
     Column(
         Modifier.fillMaxSize().padding(horizontal = 20.dp)
             // Hold anywhere on the page for settings.
@@ -137,11 +140,23 @@ private fun AppsPage(vm: EbbViewModel, today: LocalDate) {
             if (pinned.isEmpty()) Text("no pinned apps yet.\nopen the launcher, long-press an app, pin it.", color = mu, fontSize = 13.sp, lineHeight = 20.sp)
             Column(Modifier.verticalScroll(rememberScrollState(), reverseScrolling = true)) {
                 pinned.forEach { a ->
-                    Text(a.label.lowercase(), Modifier.fillMaxWidth().clickable { vm.launch(a) }.padding(vertical = 7.dp), fontSize = 24.sp, fontWeight = FontWeight.Light)
+                    Text(a.label.lowercase(), Modifier.fillMaxWidth().combinedClickable(onClick = { vm.launch(a) }, onLongClick = { arranging = a.pkg }).padding(vertical = 7.dp), fontSize = 24.sp, fontWeight = FontWeight.Light)
                 }
             }
         }
         Prompt("search apps", Modifier.padding(top = 14.dp)) { vm.screen = Screen.Launcher }
+        arranging?.let { pkg ->
+            val a = vm.app(pkg); val idx = vm.pinned.indexOf(pkg)
+            if (a == null || idx < 0) arranging = null
+            else androidx.compose.material3.AlertDialog(onDismissRequest = { arranging = null }, confirmButton = {}, title = { Text(a.label.lowercase()) }, text = {
+                Column {
+                    if (idx > 0) TextAction("move up", { vm.movePinned(pkg, -1) })
+                    if (idx < vm.pinned.size - 1) TextAction("move down", { vm.movePinned(pkg, 1) })
+                    TextAction(if (pkg in vm.mindful) "remove mindful pause" else "add a mindful pause", { vm.toggleMindful(pkg) })
+                    TextAction("unpin from home", { vm.togglePinned(pkg); arranging = null })
+                }
+            })
+        }
         Text("swipe up: all apps  ·  hold: settings", Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp), color = mu, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }

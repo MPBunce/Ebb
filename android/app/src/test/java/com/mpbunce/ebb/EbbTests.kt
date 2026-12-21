@@ -233,3 +233,16 @@ class StreakRuleTests {
         assertEquals(2, h.streak(d(11))) // Sunday, not due, not done
     }
 }
+
+class PinnedOrderTests {
+    private val l = listOf("a", "b", "c")
+    @Test fun movesUpAndDown() {
+        assertEquals(listOf("b", "a", "c"), movePinned(l, "b", -1))
+        assertEquals(listOf("a", "c", "b"), movePinned(l, "b", 1))
+    }
+    @Test fun staysPutAtTheEdgesOrWhenMissing() {
+        assertEquals(l, movePinned(l, "a", -1))
+        assertEquals(l, movePinned(l, "c", 1))
+        assertEquals(l, movePinned(l, "zzz", 1))
+    }
+}

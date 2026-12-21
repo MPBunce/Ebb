@@ -92,6 +92,11 @@ class EbbViewModel(app: Application) : AndroidViewModel(app) {
         bump()
     }
 
+    fun movePinned(pkg: String, delta: Int) {
+        pinned = com.mpbunce.ebb.core.movePinned(pinned, pkg, delta)
+        prefs.edit().putString("pinned", pinned.joinToString("\n")).apply(); bump()
+    }
+
     fun togglePinned(pkg: String) {
         pinned = if (pkg in pinned) pinned - pkg else pinned + pkg
         prefs.edit().putString("pinned", pinned.joinToString("\n")).apply(); bump()
